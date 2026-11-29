@@ -67,6 +67,8 @@ public final class UiComponents {
     public static HBox createStrengthBarRow(List<Region> outSegments) {
         HBox bar = new HBox(6);
         bar.setAlignment(Pos.CENTER_LEFT);
+        bar.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(bar, Priority.ALWAYS);
         for (int i = 0; i < 4; i++) {
             Region seg = new Region();
             seg.getStyleClass().add("strength-seg-empty");

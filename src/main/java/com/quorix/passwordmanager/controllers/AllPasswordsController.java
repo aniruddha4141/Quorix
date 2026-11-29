@@ -187,20 +187,20 @@ public class AllPasswordsController {
             VBox siteText = new VBox(1);
             Label siteTitle = new Label(c.getWebsiteName());
             siteTitle.getStyleClass().add("title-md");
-            Label siteDomain = new Label(c.getDisplayDomain().isEmpty() ? "â€”" : c.getDisplayDomain());
+            Label siteDomain = new Label(c.getDisplayDomain().isEmpty() ? "—" : c.getDisplayDomain());
             siteDomain.getStyleClass().add("body-sm");
             siteText.getChildren().addAll(siteTitle, siteDomain);
             siteCell.getChildren().addAll(avatar, siteText);
 
             // Username cell
-            Label userLbl = new Label(c.getUsername().isBlank() ? "â€”" : c.getUsername());
+            Label userLbl = new Label(c.getUsername().isBlank() ? "—" : c.getUsername());
             userLbl.getStyleClass().addAll("body-md", "text-muted");
             userLbl.setPrefWidth(200);
             userLbl.setMinWidth(140);
             HBox.setHgrow(userLbl, Priority.ALWAYS);
 
             // Masked Password cell
-            Label pwLbl = new Label("â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢");
+            Label pwLbl = new Label("••••••••••••");
             pwLbl.getStyleClass().add("mono-md");
             pwLbl.setPrefWidth(130);
             pwLbl.setMinWidth(110);
@@ -265,7 +265,7 @@ public class AllPasswordsController {
             pwBox.getStyleClass().add("surface-low-box");
             pwBox.setPadding(new Insets(10, 12, 10, 12));
             pwBox.setAlignment(Pos.CENTER_LEFT);
-            Label masked = new Label("â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢");
+            Label masked = new Label("••••••••••••••");
             masked.getStyleClass().add("mono-md");
             Region sp2 = new Region();
             HBox.setHgrow(sp2, Priority.ALWAYS);
@@ -338,7 +338,7 @@ public class AllPasswordsController {
     private void copyPassword(Credential c) {
         int clearSec = context.getSettingsService().getSettings().getClipboardClearSeconds();
         context.getClipboardService().copyText(c.getPassword(), true, clearSec);
-        String suffix = clearSec > 0 ? " â€” clears in " + clearSec + "s" : "";
+        String suffix = clearSec > 0 ? " — clears in " + clearSec + "s" : "";
         navigation.showToast("Password copied" + suffix, false);
     }
 

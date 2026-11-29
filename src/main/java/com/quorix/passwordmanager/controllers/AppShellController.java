@@ -201,7 +201,7 @@ public class AppShellController {
         AppSettings settings = context.getSettingsService().getSettings();
         int lockMins = settings.getAutoLockMinutes();
         String lockDesc = lockMins > 0 ? "Auto-lock " + lockMins + "m" : "Auto-lock Off";
-        autoLockFooterLabel.setText("AES-256-GCM Â· " + lockDesc);
+        autoLockFooterLabel.setText("AES-256-GCM · " + lockDesc);
         vaultSubtitleLabel.setText(settings.getTheme() == com.quorix.passwordmanager.configuration.AppTheme.QUORIX_DARK
                 ? "Vault v2.4"
                 : settings.getTheme().getDisplayName());
@@ -331,7 +331,7 @@ public class AppShellController {
             ok.getStyleClass().add("surface-low-box");
             ok.setPadding(new Insets(14));
             ok.setAlignment(Pos.CENTER_LEFT);
-            Label msg = new Label("All clear â€” zero security issues and backups are up to date.");
+            Label msg = new Label("All clear — zero security issues and backups are up to date.");
             msg.getStyleClass().add("body-md");
             msg.setWrapText(true);
             ok.getChildren().addAll(IconFactory.createThemed("check_circle", 20, "-pv-success"), msg);

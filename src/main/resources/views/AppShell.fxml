@@ -43,7 +43,7 @@
                         <Region style="-fx-background-color: -pv-success; -fx-background-radius: 9999px; -fx-min-width: 8px; -fx-min-height: 8px; -fx-max-width: 8px; -fx-max-height: 8px;"/>
                         <Label text="Vault Encrypted" styleClass="label-md"/>
                     </HBox>
-                    <Label fx:id="autoLockFooterLabel" text="AES-256-GCM Â· Auto-lock 15m" styleClass="body-sm" wrapText="true"/>
+                    <Label fx:id="autoLockFooterLabel" text="AES-256-GCM · Auto-lock 15m" styleClass="body-sm" wrapText="true"/>
                 </VBox>
             </VBox>
         </left>

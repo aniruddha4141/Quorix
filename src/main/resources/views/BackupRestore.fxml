@@ -25,7 +25,7 @@
                            style="-fx-background-color: -pv-success-container; -fx-background-radius: 12; -fx-min-width: 44; -fx-min-height: 44; -fx-max-width: 44; -fx-max-height: 44;"/>
                 <VBox spacing="3" HBox.hgrow="ALWAYS">
                     <Label fx:id="lastBackupTitleLabel" text="Last Encrypted Backup: None yet" styleClass="title-md"/>
-                    <Label fx:id="lastBackupDetailLabel" text="0 credentials Â· Export a .quorixvault archive to keep an offline copy" styleClass="body-sm"/>
+                    <Label fx:id="lastBackupDetailLabel" text="0 credentials · Export a .quorixvault archive to keep an offline copy" styleClass="body-sm"/>
                 </VBox>
                 <Label text="AES-256 Encrypted" styleClass="badge-success"/>
             </HBox>

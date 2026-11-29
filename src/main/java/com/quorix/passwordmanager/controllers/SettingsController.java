@@ -114,7 +114,7 @@ public class SettingsController {
             lastBackupInfoLabel.setText("Last encrypted backup: No backup created yet");
         }
 
-        appVersionLabel.setText(AppPaths.APP_NAME + " â€“ Desktop Password Manager v" + AppPaths.APP_VERSION);
+        appVersionLabel.setText(AppPaths.APP_NAME + " – Desktop Password Manager v" + AppPaths.APP_VERSION);
         dbPathLabel.setText(context.getDatabaseManager().getDatabasePath().toString());
     }
 
@@ -127,7 +127,7 @@ public class SettingsController {
     }
 
     private void updateThemeDescription(AppTheme theme) {
-        themeDescLabel.setText(theme.getDisplayName() + " â€” " + theme.getDescription());
+        themeDescLabel.setText(theme.getDisplayName() + " — " + theme.getDescription());
     }
 
     private void renderThemeCards(AppTheme active) {

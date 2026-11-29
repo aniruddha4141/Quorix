@@ -67,10 +67,10 @@ public class BackupRestoreController {
         if (settings.getLastBackupAt() != null) {
             lastBackupTitleLabel.setText("Last Encrypted Backup: " + DateFormatter.formatDate(settings.getLastBackupAt()));
             String fname = settings.getLastBackupFilename() != null ? settings.getLastBackupFilename() : "backup.quorixvault";
-            lastBackupDetailLabel.setText(credCount + " credentials Â· " + fname);
+            lastBackupDetailLabel.setText(credCount + " credentials · " + fname);
         } else {
             lastBackupTitleLabel.setText("Last Encrypted Backup: Not created yet");
-            lastBackupDetailLabel.setText(credCount + " credentials Â· Create an encrypted .quorixvault archive");
+            lastBackupDetailLabel.setText(credCount + " credentials · Create an encrypted .quorixvault archive");
         }
     }
 
@@ -237,15 +237,15 @@ public class BackupRestoreController {
         summary.setPadding(new Insets(12));
         Label s1 = new Label("Verified Archive: " + fileName);
         s1.getStyleClass().add("title-md");
-        Label s2 = new Label(payload.getCredentials().size() + " credentials Â· "
-                + payload.getCategories().size() + " categories Â· Exported "
+        Label s2 = new Label(payload.getCredentials().size() + " credentials · "
+                + payload.getCategories().size() + " categories · Exported "
                 + DateFormatter.formatDateTime(payload.getExportedAt()));
         s2.getStyleClass().add("body-sm");
         s2.setWrapText(true);
         summary.getChildren().addAll(s1, s2);
 
         ToggleGroup modeGroup = new ToggleGroup();
-        RadioButton mergeRadio = new RadioButton("Merge into current vault (recommended â€” skips exact duplicates)");
+        RadioButton mergeRadio = new RadioButton("Merge into current vault (recommended — skips exact duplicates)");
         mergeRadio.setToggleGroup(modeGroup);
         mergeRadio.setSelected(true);
         mergeRadio.setWrapText(true);

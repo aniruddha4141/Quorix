@@ -98,11 +98,11 @@
                 <VBox styleClass="surface-low-box" spacing="8" style="-fx-padding: 16;">
                     <HBox spacing="8">
                         <Label text="Application:" styleClass="label-md, text-muted" prefWidth="160"/>
-                        <Label fx:id="appVersionLabel" text="Quorix â€“ Desktop Password Manager v2.4.0" styleClass="body-md"/>
+                        <Label fx:id="appVersionLabel" text="Quorix – Desktop Password Manager v2.4.0" styleClass="body-md"/>
                     </HBox>
                     <HBox spacing="8">
                         <Label text="Encryption:" styleClass="label-md, text-muted" prefWidth="160"/>
-                        <Label text="AES-256-GCM (128-bit tag) Â· PBKDF2-HMAC-SHA256 (310,000 iterations)" styleClass="body-md"/>
+                        <Label text="AES-256-GCM (128-bit tag) · PBKDF2-HMAC-SHA256 (310,000 iterations)" styleClass="body-md"/>
                     </HBox>
                     <HBox spacing="8">
                         <Label text="Vault Database:" styleClass="label-md, text-muted" prefWidth="160"/>

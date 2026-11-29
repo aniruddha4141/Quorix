@@ -132,7 +132,7 @@ public class PasswordGeneratorController {
         String pw = generatedOutputLabel.getText();
         int clearSec = context.getSettingsService().getSettings().getClipboardClearSeconds();
         context.getClipboardService().copyText(pw, true, clearSec);
-        String suffix = clearSec > 0 ? " â€” clears in " + clearSec + "s" : "";
+        String suffix = clearSec > 0 ? " — clears in " + clearSec + "s" : "";
         navigation.showToast("Generated password copied" + suffix, false);
     }
 }

@@ -22,7 +22,7 @@ import javafx.scene.layout.VBox;
  */
 public class PasswordDetailsController {
 
-    private static final String MASKED_PLACEHOLDER = "â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢";
+    private static final String MASKED_PLACEHOLDER = "••••••••••••••••";
 
     @FXML private Button backBtn;
     @FXML private Button editBtn;
@@ -82,7 +82,7 @@ public class PasswordDetailsController {
         copyPasswordBtn.setOnAction(e -> {
             int clearSec = context.getSettingsService().getSettings().getClipboardClearSeconds();
             context.getClipboardService().copyText(credential.getPassword(), true, clearSec);
-            String suffix = clearSec > 0 ? " â€” clears in " + clearSec + "s" : "";
+            String suffix = clearSec > 0 ? " — clears in " + clearSec + "s" : "";
             navigation.showToast("Password copied" + suffix, false);
         });
 
@@ -142,7 +142,7 @@ public class PasswordDetailsController {
                 IconFactory.createThemed(assessment.isWeak() ? "warning" : "check_circle", 14, iconColor),
                 strengthText);
 
-        usernameLabel.setText(credential.getUsername().isBlank() ? "â€”" : credential.getUsername());
+        usernameLabel.setText(credential.getUsername().isBlank() ? "—" : credential.getUsername());
         passwordDisplayLabel.setText(MASKED_PLACEHOLDER);
         notesLabel.setText(credential.getNotes() == null || credential.getNotes().isBlank()
                 ? "No notes stored for this credential."

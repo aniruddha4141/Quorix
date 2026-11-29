@@ -80,9 +80,9 @@
                 <VBox fx:id="step1Pane" spacing="16" visible="false" managed="false">
                     <VBox styleClass="surface-low-box" spacing="10" style="-fx-padding: 18;">
                         <Label text="Offline-First Cryptographic Architecture" styleClass="title-md"/>
-                        <Label text="â€¢ AES-256-GCM authenticated encryption with unique random nonces" styleClass="body-md" style="-fx-text-fill: -pv-text-muted;" wrapText="true"/>
-                        <Label text="â€¢ PBKDF2-HMAC-SHA256 key derivation (310,000 iterations)" styleClass="body-md" style="-fx-text-fill: -pv-text-muted;" wrapText="true"/>
-                        <Label text="â€¢ Local SQLite vault storage (quorix.db) with zero cloud telemetry" styleClass="body-md" style="-fx-text-fill: -pv-text-muted;" wrapText="true"/>
+                        <Label text="• AES-256-GCM authenticated encryption with unique random nonces" styleClass="body-md" style="-fx-text-fill: -pv-text-muted;" wrapText="true"/>
+                        <Label text="• PBKDF2-HMAC-SHA256 key derivation (310,000 iterations)" styleClass="body-md" style="-fx-text-fill: -pv-text-muted;" wrapText="true"/>
+                        <Label text="• Local SQLite vault storage (quorix.db) with zero cloud telemetry" styleClass="body-md" style="-fx-text-fill: -pv-text-muted;" wrapText="true"/>
                     </VBox>
 
                     <VBox styleClass="surface-low-box" spacing="10" style="-fx-padding: 18;">

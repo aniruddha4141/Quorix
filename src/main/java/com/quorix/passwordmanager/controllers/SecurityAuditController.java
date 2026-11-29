@@ -69,7 +69,7 @@ public class SecurityAuditController {
         reusedCountLabel.setText(Integer.toString(report.getReusedCount()));
         dupCountLabel.setText(Integer.toString(report.getDuplicateCount()));
 
-        scorePillLabel.setText("Score: " + report.getHealthScore() + " / 100 Â· " + report.getHealthLabel());
+        scorePillLabel.setText("Score: " + report.getHealthScore() + " / 100 · " + report.getHealthLabel());
         scorePillLabel.getStyleClass().removeAll("badge-success", "badge-warning", "badge-error");
         if (report.getHealthScore() >= 75) {
             scorePillLabel.getStyleClass().add("badge-success");

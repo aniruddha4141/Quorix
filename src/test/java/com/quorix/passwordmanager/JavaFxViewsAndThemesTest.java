@@ -79,6 +79,33 @@ class JavaFxViewsAndThemesTest {
                     nav.navigateTo(route);
                 }
 
+                nav.navigateTo(AppRoute.PASSWORD_GENERATOR);
+                javafx.scene.Parent root = nav.getScene().getRoot();
+                root.applyCss();
+                root.layout();
+
+                javafx.scene.Node slider = root.lookup("#lengthSlider");
+                assertNotNull(slider, "#lengthSlider should exist on Password Generator view");
+                double sliderWidth = slider.getLayoutBounds().getWidth();
+                assertTrue(sliderWidth > 200 && sliderWidth <= 840,
+                        "Expected #lengthSlider width within card (<= 840px), got " + sliderWidth);
+
+                javafx.scene.Node track = slider.lookup(".track");
+                assertNotNull(track, ".track should exist inside #lengthSlider");
+                double trackWidth = track.getLayoutBounds().getWidth();
+                assertTrue(trackWidth > 200 && trackWidth <= 840,
+                        "Expected slider .track width within card (<= 840px), got " + trackWidth);
+
+                javafx.scene.Node strengthHost = root.lookup("#strengthBarHost");
+                assertNotNull(strengthHost, "#strengthBarHost should exist on Password Generator view");
+                javafx.scene.layout.Pane hostPane = (javafx.scene.layout.Pane) strengthHost;
+                assertFalse(hostPane.getChildren().isEmpty(), "#strengthBarHost should contain strength segments");
+                javafx.scene.Node innerBar = hostPane.getChildren().get(0);
+                assertTrue(innerBar.getLayoutBounds().getWidth() > 100,
+                        "Expected strength bar width > 100px, got " + innerBar.getLayoutBounds().getWidth());
+                assertTrue(innerBar.getLayoutBounds().getHeight() >= 6,
+                        "Expected strength bar height >= 6px, got " + innerBar.getLayoutBounds().getHeight());
+
                 nav.openPasswordDetails(cred.getId());
                 nav.openEditPassword(cred.getId());
                 nav.showToast("Smoke check passed", false);

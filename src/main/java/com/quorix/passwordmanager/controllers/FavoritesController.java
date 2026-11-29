@@ -119,7 +119,7 @@ public class FavoritesController {
         pwBox.getStyleClass().add("surface-low-box");
         pwBox.setPadding(new Insets(10, 12, 10, 12));
         pwBox.setAlignment(Pos.CENTER_LEFT);
-        Label masked = new Label("â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢");
+        Label masked = new Label("••••••••••••••");
         masked.getStyleClass().add("mono-md");
         Region sp2 = new Region();
         HBox.setHgrow(sp2, Priority.ALWAYS);
@@ -153,7 +153,7 @@ public class FavoritesController {
         copyBtn.setOnAction(e -> {
             int clearSec = context.getSettingsService().getSettings().getClipboardClearSeconds();
             context.getClipboardService().copyText(c.getPassword(), true, clearSec);
-            String suffix = clearSec > 0 ? " â€” clears in " + clearSec + "s" : "";
+            String suffix = clearSec > 0 ? " — clears in " + clearSec + "s" : "";
             navigation.showToast("Password copied" + suffix, false);
         });
 

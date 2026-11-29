@@ -31,7 +31,7 @@
             <HBox styleClass="surface-low-box" alignment="CENTER_LEFT" style="-fx-padding: 10 12 10 12;">
                 <HBox spacing="8" alignment="CENTER_LEFT">
                     <Region style="-fx-background-color: -pv-success; -fx-background-radius: 9999; -fx-min-width: 8; -fx-min-height: 8; -fx-max-width: 8; -fx-max-height: 8;"/>
-                    <Label text="Vault encrypted Â· AES-256-GCM" styleClass="body-sm"/>
+                    <Label text="Vault encrypted · AES-256-GCM" styleClass="body-sm"/>
                 </HBox>
                 <Region HBox.hgrow="ALWAYS"/>
                 <Label fx:id="itemCountLabel" text="0 items" styleClass="label-sm, text-secondary"/>

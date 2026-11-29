@@ -601,13 +601,14 @@
 
 .slider.pv-slider .track {
     -fx-background-color: -pv-surface-highest;
-    -fx-background-radius: 9999px;
+    -fx-background-radius: 3px;
     -fx-pref-height: 6px;
+    -fx-max-height: 6px;
 }
 
 .slider.pv-slider .thumb {
     -fx-background-color: -pv-primary;
-    -fx-background-radius: 9999px;
+    -fx-background-radius: 8px;
     -fx-pref-width: 16px;
     -fx-pref-height: 16px;
 }
@@ -671,42 +672,46 @@
 /* Progress & Strength Bars */
 .health-bar-track {
     -fx-background-color: -pv-surface-highest;
-    -fx-background-radius: 9999px;
+    -fx-background-radius: 4px;
     -fx-min-height: 8px;
     -fx-max-height: 8px;
 }
 
 .health-bar-fill {
     -fx-background-color: linear-gradient(to right, -pv-primary-container, -pv-secondary-container);
-    -fx-background-radius: 9999px;
+    -fx-background-radius: 4px;
     -fx-min-height: 8px;
     -fx-max-height: 8px;
 }
 
 .strength-seg-empty {
     -fx-background-color: -pv-surface-highest;
-    -fx-background-radius: 9999px;
+    -fx-background-radius: 3px;
+    -fx-pref-height: 6px;
     -fx-min-height: 6px;
     -fx-max-height: 6px;
 }
 
 .strength-seg-weak {
     -fx-background-color: -pv-error;
-    -fx-background-radius: 9999px;
+    -fx-background-radius: 3px;
+    -fx-pref-height: 6px;
     -fx-min-height: 6px;
     -fx-max-height: 6px;
 }
 
 .strength-seg-fair {
     -fx-background-color: -pv-warning;
-    -fx-background-radius: 9999px;
+    -fx-background-radius: 3px;
+    -fx-pref-height: 6px;
     -fx-min-height: 6px;
     -fx-max-height: 6px;
 }
 
 .strength-seg-strong {
     -fx-background-color: -pv-success;
-    -fx-background-radius: 9999px;
+    -fx-background-radius: 3px;
+    -fx-pref-height: 6px;
     -fx-min-height: 6px;
     -fx-max-height: 6px;
 }
