@@ -1,0 +1,77 @@
+package com.quorix.passwordmanager.configuration;
+
+import java.time.Instant;
+
+/**
+ * Persisted user preferences for appearance, auto-lock, clipboard clearing, and backup metadata.
+ */
+public class AppSettings {
+
+    private AppTheme theme = AppTheme.QUORIX_DARK;
+    private int autoLockMinutes = 15;
+    private int clipboardClearSeconds = 30;
+    private boolean lockOnMinimize = true;
+    private Instant lastBackupAt;
+    private String lastBackupFilename;
+
+    public AppSettings() {
+    }
+
+    public AppSettings(AppTheme theme, int autoLockMinutes, int clipboardClearSeconds,
+                       boolean lockOnMinimize, Instant lastBackupAt, String lastBackupFilename) {
+        this.theme = theme != null ? theme : AppTheme.QUORIX_DARK;
+        this.autoLockMinutes = autoLockMinutes;
+        this.clipboardClearSeconds = clipboardClearSeconds;
+        this.lockOnMinimize = lockOnMinimize;
+        this.lastBackupAt = lastBackupAt;
+        this.lastBackupFilename = lastBackupFilename;
+    }
+
+    public AppTheme getTheme() {
+        return theme;
+    }
+
+    public void setTheme(AppTheme theme) {
+        this.theme = theme != null ? theme : AppTheme.QUORIX_DARK;
+    }
+
+    public int getAutoLockMinutes() {
+        return autoLockMinutes;
+    }
+
+    public void setAutoLockMinutes(int autoLockMinutes) {
+        this.autoLockMinutes = autoLockMinutes;
+    }
+
+    public int getClipboardClearSeconds() {
+        return clipboardClearSeconds;
+    }
+
+    public void setClipboardClearSeconds(int clipboardClearSeconds) {
+        this.clipboardClearSeconds = clipboardClearSeconds;
+    }
+
+    public boolean isLockOnMinimize() {
+        return lockOnMinimize;
+    }
+
+    public void setLockOnMinimize(boolean lockOnMinimize) {
+        this.lockOnMinimize = lockOnMinimize;
+    }
+
+    public Instant getLastBackupAt() {
+        return lastBackupAt;
+    }
+
+    public void setLastBackupAt(Instant lastBackupAt) {
+        this.lastBackupAt = lastBackupAt;
+    }
+
+    public String getLastBackupFilename() {
+        return lastBackupFilename;
+    }
+
+    public void setLastBackupFilename(String lastBackupFilename) {
+        this.lastBackupFilename = lastBackupFilename;
+    }
+}

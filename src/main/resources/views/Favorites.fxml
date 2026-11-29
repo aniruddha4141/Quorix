@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<ScrollPane fitToWidth="true" styleClass="pv-scroll" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.quorix.passwordmanager.controllers.FavoritesController">
+    <VBox spacing="24" maxWidth="1280" style="-fx-padding: 28;">
+        <HBox alignment="CENTER_LEFT" spacing="16">
+            <VBox spacing="4" HBox.hgrow="ALWAYS">
+                <Label text="Favorite Credentials" styleClass="headline-lg"/>
+                <Label fx:id="subtitleLabel" text="0 pinned accounts for instant one-click copy." styleClass="body-md, text-muted"/>
+            </VBox>
+            <Button fx:id="addPasswordBtn" text="Add Password" styleClass="btn-primary"/>
+        </HBox>
+
+        <VBox fx:id="favoritesHost" spacing="16"/>
+    </VBox>
+</ScrollPane>

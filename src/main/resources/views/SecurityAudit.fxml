@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<ScrollPane fitToWidth="true" styleClass="pv-scroll" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.quorix.passwordmanager.controllers.SecurityAuditController">
+    <VBox spacing="24" maxWidth="1280" style="-fx-padding: 28;">
+        <!-- Header -->
+        <HBox alignment="CENTER_LEFT" spacing="16">
+            <VBox spacing="4" HBox.hgrow="ALWAYS">
+                <Label text="Security Audit" styleClass="headline-lg"/>
+                <Label fx:id="subtitleLabel" text="Local cryptographic analysis of your stored credentials." styleClass="body-md, text-muted"/>
+            </VBox>
+            <Button fx:id="rescanBtn" text="Re-scan Vault" styleClass="btn-primary"/>
+        </HBox>
+
+        <!-- Summary KPI Row -->
+        <GridPane hgap="16" vgap="16">
+            <columnConstraints>
+                <ColumnConstraints percentWidth="33.333" hgrow="ALWAYS"/>
+                <ColumnConstraints percentWidth="33.333" hgrow="ALWAYS"/>
+                <ColumnConstraints percentWidth="33.333" hgrow="ALWAYS"/>
+            </columnConstraints>
+
+            <VBox styleClass="card" spacing="8" GridPane.columnIndex="0">
+                <HBox alignment="CENTER_LEFT">
+                    <Label text="Weak passwords" styleClass="title-md, text-muted"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <StackPane fx:id="weakIconHolder"/>
+                </HBox>
+                <Label fx:id="weakCountLabel" text="0" styleClass="display-lg, text-error"/>
+                <Label text="Short or low-entropy passwords" styleClass="body-sm"/>
+            </VBox>
+
+            <VBox styleClass="card" spacing="8" GridPane.columnIndex="1">
+                <HBox alignment="CENTER_LEFT">
+                    <Label text="Reused passwords" styleClass="title-md, text-muted"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <StackPane fx:id="reusedIconHolder"/>
+                </HBox>
+                <Label fx:id="reusedCountLabel" text="0" styleClass="display-lg, text-warning"/>
+                <Label text="Shared across multiple domains" styleClass="body-sm"/>
+            </VBox>
+
+            <VBox styleClass="card" spacing="8" GridPane.columnIndex="2">
+                <HBox alignment="CENTER_LEFT">
+                    <Label text="Duplicate credentials" styleClass="title-md, text-muted"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <StackPane fx:id="dupIconHolder"/>
+                </HBox>
+                <Label fx:id="dupCountLabel" text="0" styleClass="display-lg"/>
+                <Label text="Identical site &amp; username pair" styleClass="body-sm"/>
+            </VBox>
+        </GridPane>
+
+        <!-- Actionable Recommendations -->
+        <VBox fx:id="recommendationsContainer"
+              style="-fx-background-color: -pv-surface-container; -fx-border-color: -pv-outline-variant; -fx-border-width: 1; -fx-border-radius: 20; -fx-background-radius: 20;">
+            <HBox alignment="CENTER_LEFT" spacing="12"
+                  style="-fx-background-color: -pv-surface-low; -fx-background-radius: 20 20 0 0; -fx-border-color: transparent transparent -pv-outline-variant transparent; -fx-border-width: 0 0 1 0; -fx-padding: 16 24;">
+                <Label text="Actionable Recommendations" styleClass="title-lg"/>
+                <Label fx:id="scorePillLabel" text="Score: 100/100" styleClass="badge-success"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="issuesCountLabel" text="0 issues found" styleClass="label-md, text-muted"/>
+            </HBox>
+            <VBox fx:id="issuesListBox"/>
+        </VBox>
+    </VBox>
+</ScrollPane>

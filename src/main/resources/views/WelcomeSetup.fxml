@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<StackPane fx:id="rootStack" styleClass="auth-bg" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="com.quorix.passwordmanager.controllers.WelcomeSetupController">
+    <padding><Insets top="28" right="28" bottom="28" left="28"/></padding>
+
+    <HBox maxWidth="1020" maxHeight="680" style="-fx-background-color: -pv-surface-container; -fx-border-color: -pv-outline-variant; -fx-border-width: 1; -fx-border-radius: 24; -fx-background-radius: 24; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.45), 32, 0, 0, 14);">
+        <!-- Left Panel: Brand & Zero-Knowledge Promise -->
+        <VBox prefWidth="400" minWidth="360" spacing="24"
+              style="-fx-background-color: -pv-surface-low; -fx-border-color: transparent -pv-outline-variant transparent transparent; -fx-border-width: 0 1 0 0; -fx-background-radius: 24 0 0 24; -fx-padding: 32;">
+            <VBox spacing="20" VBox.vgrow="ALWAYS">
+                <!-- Brand -->
+                <HBox spacing="12" alignment="CENTER_LEFT">
+                    <StackPane fx:id="brandIconBox" styleClass="brand-icon-box" style="-fx-min-width: 44; -fx-min-height: 44; -fx-max-width: 44; -fx-max-height: 44;"/>
+                    <VBox spacing="2">
+                        <Label text="Quorix" styleClass="title-lg"/>
+                        <Label text="Desktop Vault v2.4" styleClass="body-sm"/>
+                    </VBox>
+                </HBox>
+
+                <VBox spacing="8">
+                    <Label text="Create your vault" styleClass="headline-lg"/>
+                    <Label text="Every credential is encrypted locally on your machine with AES-256-GCM before touching disk."
+                           styleClass="body-md" style="-fx-text-fill: -pv-text-muted;" wrapText="true"/>
+                </VBox>
+
+                <!-- Step Wizard Indicator -->
+                <VBox spacing="14" style="-fx-padding: 8 0 0 0;">
+                    <HBox spacing="12" alignment="CENTER_LEFT">
+                        <StackPane fx:id="step1Badge" style="-fx-min-width: 28; -fx-min-height: 28; -fx-max-width: 28; -fx-max-height: 28; -fx-background-radius: 9999;"/>
+                        <Label fx:id="step1Label" text="1. Welcome &amp; local storage" styleClass="label-lg"/>
+                    </HBox>
+                    <HBox spacing="12" alignment="CENTER_LEFT">
+                        <StackPane fx:id="step2Badge" style="-fx-min-width: 28; -fx-min-height: 28; -fx-max-width: 28; -fx-max-height: 28; -fx-background-radius: 9999;"/>
+                        <Label fx:id="step2Label" text="2. Create Master Password" styleClass="label-lg"/>
+                    </HBox>
+                    <HBox spacing="12" alignment="CENTER_LEFT">
+                        <StackPane fx:id="step3Badge" style="-fx-min-width: 28; -fx-min-height: 28; -fx-max-width: 28; -fx-max-height: 28; -fx-background-radius: 9999;"/>
+                        <Label fx:id="step3Label" text="3. Security preferences" styleClass="label-lg"/>
+                    </HBox>
+                </VBox>
+            </VBox>
+
+            <!-- Zero-Knowledge Warning Box -->
+            <HBox styleClass="warning-banner" spacing="12" alignment="TOP_LEFT">
+                <StackPane fx:id="warningIconHolder" style="-fx-padding: 2 0 0 0;"/>
+                <VBox spacing="4">
+                    <Label text="Master password cannot be recovered" styleClass="label-md" style="-fx-text-fill: -pv-warning;"/>
+                    <Label text="Quorix never stores or transmits your master password. If you forget it, your encrypted vault cannot be decrypted or reset."
+                           styleClass="body-sm" wrapText="true"/>
+                </VBox>
+            </HBox>
+        </VBox>
+
+        <!-- Right Panel: Interactive Wizard Steps -->
+        <VBox HBox.hgrow="ALWAYS" spacing="20" style="-fx-padding: 32;">
+            <HBox alignment="CENTER_LEFT" spacing="12">
+                <VBox spacing="4" HBox.hgrow="ALWAYS">
+                    <Label fx:id="stepHeadingLabel" text="Set your Master Password" styleClass="headline-md"/>
+                    <Label fx:id="stepSubheadingLabel" text="Choose a memorable passphrase of at least 12 characters." styleClass="body-md" style="-fx-text-fill: -pv-text-muted;" wrapText="true"/>
+                </VBox>
+                <Label fx:id="stepPillLabel" text="Step 2 of 3" styleClass="pill-badge"/>
+            </HBox>
+
+            <!-- Step Content Host -->
+            <StackPane VBox.vgrow="ALWAYS" alignment="TOP_LEFT">
+                <!-- STEP 1: Welcome & Local Storage / Restore -->
+                <VBox fx:id="step1Pane" spacing="16" visible="false" managed="false">
+                    <VBox styleClass="surface-low-box" spacing="10" style="-fx-padding: 18;">
+                        <Label text="Offline-First Cryptographic Architecture" styleClass="title-md"/>
+                        <Label text="â€¢ AES-256-GCM authenticated encryption with unique random nonces" styleClass="body-md" style="-fx-text-fill: -pv-text-muted;" wrapText="true"/>
+                        <Label text="â€¢ PBKDF2-HMAC-SHA256 key derivation (310,000 iterations)" styleClass="body-md" style="-fx-text-fill: -pv-text-muted;" wrapText="true"/>
+                        <Label text="â€¢ Local SQLite vault storage (quorix.db) with zero cloud telemetry" styleClass="body-md" style="-fx-text-fill: -pv-text-muted;" wrapText="true"/>
+                    </VBox>
+
+                    <VBox styleClass="surface-low-box" spacing="10" style="-fx-padding: 18;">
+                        <Label text="Have an encrypted .quorixvault backup?" styleClass="title-md"/>
+                        <Label text="You can set up a fresh vault first and import your encrypted backup archive immediately." styleClass="body-sm" wrapText="true"/>
+                    </VBox>
+                </VBox>
+
+                <!-- STEP 2: Create Master Password -->
+                <VBox fx:id="step2Pane" spacing="14">
+                    <VBox spacing="6">
+                        <Label text="Vault owner email" styleClass="label-md"/>
+                        <TextField fx:id="ownerEmailField" promptText="e.g. alex.chen@proton.me" styleClass="field-input"/>
+                    </VBox>
+
+                    <VBox spacing="6">
+                        <Label text="Master password" styleClass="label-md"/>
+                        <HBox styleClass="input-group" spacing="8">
+                            <StackPane fx:id="keyIconHolder"/>
+                            <StackPane HBox.hgrow="ALWAYS">
+                                <PasswordField fx:id="masterPwField" promptText="Enter a strong master password" styleClass="input-group-inner, field-input-mono"/>
+                                <TextField fx:id="masterPwVisibleField" promptText="Enter a strong master password" styleClass="input-group-inner, field-input-mono" visible="false" managed="false"/>
+                            </StackPane>
+                            <Button fx:id="toggleMasterPwBtn" styleClass="btn-ghost-icon"/>
+                        </HBox>
+                        <HBox fx:id="strengthBarHost"/>
+                        <Label fx:id="strengthFeedbackLabel" text="Enter at least 8 characters (12+ recommended)" styleClass="body-sm"/>
+                    </VBox>
+
+                    <VBox spacing="6">
+                        <Label text="Confirm master password" styleClass="label-md"/>
+                        <HBox styleClass="input-group" spacing="8">
+                            <StackPane fx:id="confirmIconHolder"/>
+                            <StackPane HBox.hgrow="ALWAYS">
+                                <PasswordField fx:id="confirmPwField" promptText="Re-enter your master password" styleClass="input-group-inner, field-input-mono"/>
+                                <TextField fx:id="confirmPwVisibleField" promptText="Re-enter your master password" styleClass="input-group-inner, field-input-mono" visible="false" managed="false"/>
+                            </StackPane>
+                        </HBox>
+                    </VBox>
+
+                    <VBox spacing="4">
+                        <Label text="Password hint (optional)" styleClass="label-md"/>
+                        <TextField fx:id="hintField" promptText="e.g. Childhood street + birth year" styleClass="field-input"/>
+                        <Label text="Stored unencrypted locally; never include the password itself." styleClass="body-sm"/>
+                    </VBox>
+
+                    <HBox styleClass="surface-low-box" style="-fx-padding: 12;" alignment="CENTER_LEFT">
+                        <CheckBox fx:id="ackCheckBox" styleClass="pv-check" wrapText="true"
+                                  text="I understand that Quorix cannot reset or recover my Master Password if I lose it."/>
+                    </HBox>
+                </VBox>
+
+                <!-- STEP 3: Security Preferences -->
+                <VBox fx:id="step3Pane" spacing="16" visible="false" managed="false">
+                    <VBox spacing="6">
+                        <Label text="Application theme" styleClass="label-md"/>
+                        <ComboBox fx:id="themeCombo" maxWidth="Infinity" styleClass="pv-combo"/>
+                        <Label text="All four Stitch themes are available anytime in Settings." styleClass="body-sm"/>
+                    </VBox>
+
+                    <VBox spacing="6">
+                        <Label text="Auto-lock timeout" styleClass="label-md"/>
+                        <ComboBox fx:id="autoLockCombo" maxWidth="Infinity" styleClass="pv-combo"/>
+                    </VBox>
+
+                    <VBox spacing="6">
+                        <Label text="Clear clipboard automatically" styleClass="label-md"/>
+                        <ComboBox fx:id="clipboardCombo" maxWidth="Infinity" styleClass="pv-combo"/>
+                    </VBox>
+
+                    <HBox styleClass="surface-low-box" style="-fx-padding: 12;" alignment="CENTER_LEFT">
+                        <CheckBox fx:id="lockOnMinimizeCheck" selected="true" styleClass="pv-check"
+                                  text="Lock vault automatically when window is minimized"/>
+                    </HBox>
+                </VBox>
+            </StackPane>
+
+            <!-- Inline Error Banner -->
+            <HBox fx:id="errorBanner" visible="false" managed="false" styleClass="error-banner" spacing="8" alignment="CENTER_LEFT">
+                <StackPane fx:id="errorIconHolder"/>
+                <Label fx:id="errorLabel" text="" styleClass="body-sm, text-error" wrapText="true"/>
+            </HBox>
+
+            <!-- Footer Navigation -->
+            <HBox alignment="CENTER_LEFT" spacing="12" style="-fx-border-color: -pv-outline-variant transparent transparent transparent; -fx-border-width: 1 0 0 0; -fx-padding: 16 0 0 0;">
+                <Button fx:id="unlockLinkBtn" text="Already have a vault? Unlock" styleClass="btn-link"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button fx:id="backBtn" text="Back" styleClass="btn-secondary"/>
+                <Button fx:id="primaryBtn" text="Create Encrypted Vault" styleClass="btn-primary"/>
+            </HBox>
+        </VBox>
+    </HBox>
+</StackPane>

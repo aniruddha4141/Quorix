@@ -1,0 +1,39 @@
+# Maven build outputs
+target/
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+release.properties
+dependency-reduced-pom.xml
+
+# IDEs & Editors
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+.factorypath
+
+# Vault databases & encrypted backups (never commit user data)
+*.db
+*.db-shm
+*.db-wal
+*.quorixvault
+
+# Packaging & Distribution
+dist/
+dist-input/
+dist-stage/
+installer/
+Github/
+Release/
+*.exe
+*.msi
+
+# OS files & Logs
+.DS_Store
+Thumbs.db
+hs_err_pid*.log
+*.log

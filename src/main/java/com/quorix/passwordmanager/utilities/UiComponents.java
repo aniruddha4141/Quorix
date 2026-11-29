@@ -1,0 +1,126 @@
+package com.quorix.passwordmanager.utilities;
+
+import com.quorix.passwordmanager.security.PasswordStrengthAnalyzer;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+
+import java.util.List;
+
+/**
+ * Shared UI factory helpers for strength bars, avatars, empty states, and modals.
+ */
+public final class UiComponents {
+
+    private static final String[] AVATAR_ACCENTS = {
+            "-pv-primary", "-pv-secondary", "-pv-success", "-pv-warning"
+    };
+
+    private UiComponents() {
+    }
+
+    public static StackPane createSiteAvatar(String initials, long seed, boolean large) {
+        StackPane box = new StackPane();
+        box.getStyleClass().add(large ? "site-avatar-lg" : "site-avatar");
+        Label lbl = new Label(initials);
+        lbl.getStyleClass().add(large ? "headline-md" : "title-md");
+        String accent = AVATAR_ACCENTS[(int) (Math.abs(seed) % AVATAR_ACCENTS.length)];
+        lbl.setStyle("-fx-text-fill: " + accent + ";");
+        box.getChildren().add(lbl);
+        return box;
+    }
+
+    public static void updateStrengthSegments(List<Region> segments, Label feedbackLabel,
+                                              PasswordStrengthAnalyzer.Assessment assessment) {
+        int active = assessment.tier().getSegments();
+        String activeClass = switch (assessment.tier()) {
+            case WEAK -> "strength-seg-weak";
+            case FAIR -> "strength-seg-fair";
+            case GOOD, STRONG -> "strength-seg-strong";
+        };
+
+        for (int i = 0; i < segments.size(); i++) {
+            Region seg = segments.get(i);
+            seg.getStyleClass().removeAll("strength-seg-empty", "strength-seg-weak", "strength-seg-fair", "strength-seg-strong");
+            seg.getStyleClass().add(i < active ? activeClass : "strength-seg-empty");
+        }
+
+        if (feedbackLabel != null) {
+            feedbackLabel.getStyleClass().removeAll("text-error", "text-warning", "text-success", "text-muted");
+            String textClass = switch (assessment.tier()) {
+                case WEAK -> "text-error";
+                case FAIR -> "text-warning";
+                case GOOD, STRONG -> "text-success";
+            };
+            feedbackLabel.getStyleClass().add(textClass);
+            feedbackLabel.setText(assessment.tier().getLabel() + " · " + Math.round(assessment.entropyBits()) + "-bit entropy");
+        }
+    }
+
+    public static HBox createStrengthBarRow(List<Region> outSegments) {
+        HBox bar = new HBox(6);
+        bar.setAlignment(Pos.CENTER_LEFT);
+        for (int i = 0; i < 4; i++) {
+            Region seg = new Region();
+            seg.getStyleClass().add("strength-seg-empty");
+            seg.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(seg, Priority.ALWAYS);
+            outSegments.add(seg);
+            bar.getChildren().add(seg);
+        }
+        return bar;
+    }
+
+    public static VBox createEmptyState(String iconName, String title, String message,
+                                        String actionLabel, Runnable actionHandler) {
+        VBox box = new VBox(12);
+        box.getStyleClass().add("card");
+        box.setAlignment(Pos.CENTER);
+        box.setPadding(new Insets(40, 28, 40, 28));
+
+        StackPane iconWrap = new StackPane(IconFactory.createThemed(iconName, 28, "-pv-primary"));
+        iconWrap.setStyle("-fx-background-color: -pv-surface-high; -fx-background-radius: 14px; -fx-min-width: 56px; -fx-min-height: 56px; -fx-max-width: 56px; -fx-max-height: 56px;");
+
+        Label titleLbl = new Label(title);
+        titleLbl.getStyleClass().add("title-lg");
+
+        Label msgLbl = new Label(message);
+        msgLbl.getStyleClass().add("body-md");
+        msgLbl.getStyleClass().add("text-muted");
+        msgLbl.setWrapText(true);
+        msgLbl.setMaxWidth(420);
+        msgLbl.setAlignment(Pos.CENTER);
+
+        box.getChildren().addAll(iconWrap, titleLbl, msgLbl);
+
+        if (actionLabel != null && actionHandler != null) {
+            Button btn = new Button(actionLabel);
+            btn.getStyleClass().add("btn-primary");
+            btn.setOnAction(e -> actionHandler.run());
+            box.getChildren().add(btn);
+        }
+        return box;
+    }
+
+    public static HBox createStatusBadge(String text, String badgeStyleClass) {
+        Label lbl = new Label(text);
+        lbl.setStyle("-fx-text-fill: inherit; -fx-font-size: 12px; -fx-font-weight: 600;");
+        HBox badge = new HBox(4, lbl);
+        badge.setAlignment(Pos.CENTER);
+        badge.getStyleClass().add(badgeStyleClass);
+        return badge;
+    }
+
+    public static Node createSpacer() {
+        Region r = new Region();
+        HBox.setHgrow(r, Priority.ALWAYS);
+        return r;
+    }
+}

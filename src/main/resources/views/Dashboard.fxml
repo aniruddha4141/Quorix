@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<ScrollPane fitToWidth="true" styleClass="pv-scroll" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.quorix.passwordmanager.controllers.DashboardController">
+    <VBox spacing="24" maxWidth="1280" style="-fx-padding: 28;">
+        <!-- Page Header & Quick Actions -->
+        <HBox alignment="CENTER_LEFT" spacing="16">
+            <VBox spacing="4" HBox.hgrow="ALWAYS">
+                <Label text="Vault Overview" styleClass="headline-lg"/>
+                <Label fx:id="subtitleLabel" text="Your encrypted credentials and security posture at a glance." styleClass="body-md, text-muted"/>
+            </VBox>
+            <HBox spacing="10" alignment="CENTER_RIGHT">
+                <Button fx:id="generateBtn" text="Generate Password" styleClass="btn-secondary"/>
+                <Button fx:id="addPasswordBtn" text="Add Password" styleClass="btn-primary"/>
+            </HBox>
+        </HBox>
+
+        <!-- 4 KPI Cards -->
+        <GridPane hgap="16" vgap="16">
+            <columnConstraints>
+                <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
+                <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
+                <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
+                <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
+            </columnConstraints>
+
+            <!-- KPI 1 -->
+            <VBox styleClass="card" spacing="8" GridPane.columnIndex="0">
+                <HBox alignment="CENTER_LEFT">
+                    <Label text="Total saved accounts" styleClass="title-md, text-muted" HBox.hgrow="ALWAYS"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <StackPane fx:id="kpiTotalIcon"/>
+                </HBox>
+                <Label fx:id="kpiTotalValue" text="0" styleClass="display-lg"/>
+                <Label fx:id="kpiTotalSub" text="Across 7 categories" styleClass="body-sm"/>
+            </VBox>
+
+            <!-- KPI 2 -->
+            <VBox styleClass="card" spacing="8" GridPane.columnIndex="1">
+                <HBox alignment="CENTER_LEFT">
+                    <Label text="Favorite passwords" styleClass="title-md, text-muted"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <StackPane fx:id="kpiFavIcon"/>
+                </HBox>
+                <Label fx:id="kpiFavValue" text="0" styleClass="display-lg"/>
+                <Label text="Pinned for quick access" styleClass="body-sm"/>
+            </VBox>
+
+            <!-- KPI 3 -->
+            <VBox styleClass="card" spacing="8" GridPane.columnIndex="2">
+                <HBox alignment="CENTER_LEFT">
+                    <Label text="Weak passwords" styleClass="title-md, text-muted"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <StackPane fx:id="kpiWeakIcon"/>
+                </HBox>
+                <Label fx:id="kpiWeakValue" text="0" styleClass="display-lg, text-error"/>
+                <Label fx:id="kpiWeakSub" text="Update recommended" styleClass="body-sm"/>
+            </VBox>
+
+            <!-- KPI 4 -->
+            <VBox styleClass="card" spacing="8" GridPane.columnIndex="3">
+                <HBox alignment="CENTER_LEFT">
+                    <Label text="Reused passwords" styleClass="title-md, text-muted"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <StackPane fx:id="kpiReusedIcon"/>
+                </HBox>
+                <Label fx:id="kpiReusedValue" text="0" styleClass="display-lg, text-warning"/>
+                <Label fx:id="kpiReusedSub" text="Shared across 0 sites" styleClass="body-sm"/>
+            </VBox>
+        </GridPane>
+
+        <!-- Security Overview Banner -->
+        <HBox styleClass="card" spacing="24" alignment="CENTER_LEFT">
+            <VBox spacing="10" HBox.hgrow="ALWAYS">
+                <HBox spacing="12" alignment="CENTER_LEFT">
+                    <Label fx:id="healthScoreLabel" text="Security Health Score: 100 / 100" styleClass="title-lg"/>
+                    <Label fx:id="healthBadge" text="Excellent" styleClass="badge-success"/>
+                </HBox>
+                <Label fx:id="healthSummaryLabel" text="Your vault is healthy." styleClass="body-md, text-muted" wrapText="true"/>
+                <StackPane fx:id="healthBarTrack" styleClass="health-bar-track" alignment="CENTER_LEFT" maxWidth="Infinity">
+                    <Region fx:id="healthBarFill" styleClass="health-bar-fill" maxWidth="0"/>
+                </StackPane>
+            </VBox>
+            <Button fx:id="runAuditBtn" text="Run Security Audit" styleClass="btn-primary"/>
+        </HBox>
+
+        <!-- Recently Accessed & Recently Added -->
+        <GridPane hgap="24" vgap="24">
+            <columnConstraints>
+                <ColumnConstraints percentWidth="50" hgrow="ALWAYS"/>
+                <ColumnConstraints percentWidth="50" hgrow="ALWAYS"/>
+            </columnConstraints>
+
+            <!-- Recently Accessed -->
+            <VBox styleClass="card" spacing="14" GridPane.columnIndex="0">
+                <HBox alignment="CENTER_LEFT">
+                    <Label text="Recently accessed" styleClass="title-lg"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="viewAllBtn" text="View all" styleClass="btn-link"/>
+                </HBox>
+                <VBox fx:id="recentAccessedBox" spacing="2"/>
+            </VBox>
+
+            <!-- Recently Added -->
+            <VBox styleClass="card" spacing="14" GridPane.columnIndex="1">
+                <HBox alignment="CENTER_LEFT">
+                    <Label text="Recently added" styleClass="title-lg"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="addNewLinkBtn" text="Add new" styleClass="btn-link"/>
+                </HBox>
+                <VBox fx:id="recentAddedBox" spacing="2"/>
+            </VBox>
+        </GridPane>
+    </VBox>
+</ScrollPane>

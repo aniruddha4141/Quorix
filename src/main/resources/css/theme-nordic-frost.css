@@ -1,0 +1,45 @@
+.root {
+    -pv-bg: #0E141C;
+    -pv-surface: #0E141C;
+    -pv-surface-lowest: #080E17;
+    -pv-surface-low: #161C25;
+    -pv-surface-container: #1A2029;
+    -pv-surface-high: #242A34;
+    -pv-surface-highest: #2F353F;
+
+    -pv-primary: #93CCFF;
+    -pv-on-primary: #003351;
+    -pv-primary-container: #006398;
+    -pv-on-primary-container: #FFFFFF;
+    -pv-primary-tint: rgba(0, 99, 152, 0.25);
+    -pv-primary-tint-border: rgba(147, 204, 255, 0.30);
+
+    -pv-secondary: #7BD0FF;
+    -pv-on-secondary: #00354A;
+    -pv-secondary-container: #004C69;
+    -pv-on-secondary-container: #E3F3FF;
+    -pv-secondary-tint: rgba(0, 76, 105, 0.24);
+
+    -pv-text: #DDE2EF;
+    -pv-text-muted: #BFC7D2;
+    -pv-outline: #89929B;
+    -pv-outline-variant: #3F4850;
+
+    -pv-success: #4ADE80;
+    -pv-success-container: #14532D;
+    -pv-on-success-container: #DCFCE7;
+
+    -pv-warning: #FBBF24;
+    -pv-warning-container: #78350F;
+    -pv-on-warning-container: #FEF3C7;
+    -pv-warning-tint: rgba(120, 53, 15, 0.30);
+    -pv-warning-tint-border: rgba(251, 191, 36, 0.40);
+
+    -pv-error: #FFB4AB;
+    -pv-error-container: #93000A;
+    -pv-on-error-container: #FFDAD6;
+    -pv-error-tint: rgba(147, 0, 10, 0.25);
+    -pv-error-tint-border: rgba(255, 180, 171, 0.40);
+
+    -pv-scrim: rgba(0, 0, 0, 0.70);
+}

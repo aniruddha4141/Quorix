@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<ScrollPane fitToWidth="true" styleClass="pv-scroll" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.quorix.passwordmanager.controllers.BackupRestoreController">
+    <VBox alignment="TOP_CENTER" style="-fx-padding: 28;">
+        <VBox maxWidth="880" spacing="24">
+            <VBox spacing="4">
+                <Label text="Backup &amp; Restore" styleClass="headline-lg"/>
+                <Label text="Create and restore AES-256-GCM encrypted archives of your vault." styleClass="body-md, text-muted"/>
+            </VBox>
+
+            <!-- Backup Status Card -->
+            <HBox styleClass="card" spacing="16" alignment="CENTER_LEFT">
+                <StackPane fx:id="statusIconBox"
+                           style="-fx-background-color: -pv-success-container; -fx-background-radius: 12; -fx-min-width: 44; -fx-min-height: 44; -fx-max-width: 44; -fx-max-height: 44;"/>
+                <VBox spacing="3" HBox.hgrow="ALWAYS">
+                    <Label fx:id="lastBackupTitleLabel" text="Last Encrypted Backup: None yet" styleClass="title-md"/>
+                    <Label fx:id="lastBackupDetailLabel" text="0 credentials Â· Export a .quorixvault archive to keep an offline copy" styleClass="body-sm"/>
+                </VBox>
+                <Label text="AES-256 Encrypted" styleClass="badge-success"/>
+            </HBox>
+
+            <!-- Export & Import Grid -->
+            <GridPane hgap="24" vgap="24">
+                <columnConstraints>
+                    <ColumnConstraints percentWidth="50" hgrow="ALWAYS"/>
+                    <ColumnConstraints percentWidth="50" hgrow="ALWAYS"/>
+                </columnConstraints>
+
+                <!-- Export Card -->
+                <VBox styleClass="card-lg" spacing="20" GridPane.columnIndex="0">
+                    <VBox spacing="12" VBox.vgrow="ALWAYS">
+                        <StackPane fx:id="exportIconBox"
+                                   style="-fx-background-color: -pv-primary-tint; -fx-background-radius: 12; -fx-min-width: 44; -fx-min-height: 44; -fx-max-width: 44; -fx-max-height: 44;"/>
+                        <Label text="Export Encrypted Backup" styleClass="title-lg"/>
+                        <Label text="Generates a password-protected .quorixvault archive encrypted with AES-256-GCM using your Master Password. Plaintext exports are disabled."
+                               styleClass="body-md, text-muted" wrapText="true"/>
+                    </VBox>
+                    <Button fx:id="exportBtn" text="Export Encrypted Backup" maxWidth="Infinity" styleClass="btn-primary"/>
+                </VBox>
+
+                <!-- Import Card -->
+                <VBox styleClass="card-lg" spacing="20" GridPane.columnIndex="1">
+                    <VBox spacing="12" VBox.vgrow="ALWAYS">
+                        <StackPane fx:id="importIconBox"
+                                   style="-fx-background-color: -pv-secondary-tint; -fx-background-radius: 12; -fx-min-width: 44; -fx-min-height: 44; -fx-max-width: 44; -fx-max-height: 44;"/>
+                        <Label text="Import Encrypted Backup" styleClass="title-lg"/>
+                        <Label text="Restore credentials from a .quorixvault file. You will be prompted for the archive's Master Password to decrypt and verify integrity."
+                               styleClass="body-md, text-muted" wrapText="true"/>
+                    </VBox>
+                    <Button fx:id="importBtn" text="Select .quorixvault File" maxWidth="Infinity" styleClass="btn-secondary"/>
+                </VBox>
+            </GridPane>
+        </VBox>
+    </VBox>
+</ScrollPane>

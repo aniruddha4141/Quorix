@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<ScrollPane fitToWidth="true" styleClass="pv-scroll" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.quorix.passwordmanager.controllers.SettingsController">
+    <VBox alignment="TOP_CENTER" style="-fx-padding: 28;">
+        <VBox maxWidth="880" spacing="24">
+            <VBox spacing="4">
+                <Label text="Settings" styleClass="headline-lg"/>
+                <Label text="Configure vault security, appearance, clipboard timers, and master credentials." styleClass="body-md, text-muted"/>
+            </VBox>
+
+            <!-- Appearance & Theme -->
+            <VBox styleClass="card-lg" spacing="16">
+                <Label text="Appearance" styleClass="title-lg"/>
+                <HBox alignment="CENTER_LEFT" spacing="16">
+                    <VBox spacing="2" HBox.hgrow="ALWAYS">
+                        <Label text="Theme" styleClass="title-md"/>
+                        <Label fx:id="themeDescLabel" text="Quorix Dark is active across all vault screens." styleClass="body-sm" wrapText="true"/>
+                    </VBox>
+                    <ComboBox fx:id="themeCombo" prefWidth="240" styleClass="pv-combo"/>
+                </HBox>
+
+                <!-- 4 Theme Quick Preview Cards -->
+                <GridPane fx:id="themeCardsGrid" hgap="12" vgap="12">
+                    <columnConstraints>
+                        <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
+                        <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
+                        <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
+                        <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
+                    </columnConstraints>
+                </GridPane>
+            </VBox>
+
+            <!-- Security Preferences -->
+            <VBox styleClass="card-lg" spacing="14">
+                <Label text="Security Preferences" styleClass="title-lg"/>
+
+                <HBox alignment="CENTER_LEFT" spacing="16" style="-fx-padding: 6 0 12 0; -fx-border-color: transparent transparent -pv-outline-variant transparent; -fx-border-width: 0 0 1 0;">
+                    <VBox spacing="2" HBox.hgrow="ALWAYS">
+                        <Label text="Auto-lock timeout" styleClass="title-md"/>
+                        <Label text="Automatically lock vault after inactivity" styleClass="body-sm"/>
+                    </VBox>
+                    <ComboBox fx:id="autoLockCombo" prefWidth="190" styleClass="pv-combo"/>
+                </HBox>
+
+                <HBox alignment="CENTER_LEFT" spacing="16" style="-fx-padding: 6 0 12 0; -fx-border-color: transparent transparent -pv-outline-variant transparent; -fx-border-width: 0 0 1 0;">
+                    <VBox spacing="2" HBox.hgrow="ALWAYS">
+                        <Label text="Clear clipboard automatically" styleClass="title-md"/>
+                        <Label text="Wipe copied passwords from system clipboard" styleClass="body-sm"/>
+                    </VBox>
+                    <ComboBox fx:id="clipboardCombo" prefWidth="190" styleClass="pv-combo"/>
+                </HBox>
+
+                <HBox fx:id="lockMinimizeRow" alignment="CENTER_LEFT" spacing="16" style="-fx-padding: 6 0 0 0; -fx-cursor: hand;">
+                    <VBox spacing="2" HBox.hgrow="ALWAYS">
+                        <Label text="Lock on minimize" styleClass="title-md"/>
+                        <Label text="Require master password when window is minimized" styleClass="body-sm"/>
+                    </VBox>
+                    <CheckBox fx:id="lockOnMinimizeCheck" styleClass="pv-check"/>
+                </HBox>
+            </VBox>
+
+            <!-- Vault Credentials & Backup -->
+            <VBox styleClass="card-lg" spacing="14">
+                <Label text="Vault Credentials &amp; Backup" styleClass="title-lg"/>
+
+                <HBox alignment="CENTER_LEFT" spacing="16" style="-fx-padding: 6 0 12 0; -fx-border-color: transparent transparent -pv-outline-variant transparent; -fx-border-width: 0 0 1 0;">
+                    <VBox spacing="2" HBox.hgrow="ALWAYS">
+                        <Label text="Change Master Password" styleClass="title-md"/>
+                        <Label text="Re-wraps your encryption key with a fresh random salt and PBKDF2 key" styleClass="body-sm" wrapText="true"/>
+                    </VBox>
+                    <Button fx:id="changeMasterPwBtn" text="Update Master Password" styleClass="btn-secondary"/>
+                </HBox>
+
+                <HBox alignment="CENTER_LEFT" spacing="16" style="-fx-padding: 6 0 0 0;">
+                    <VBox spacing="2" HBox.hgrow="ALWAYS">
+                        <Label text="Database Backup &amp; Restore" styleClass="title-md"/>
+                        <Label fx:id="lastBackupInfoLabel" text="Last encrypted backup: Not created yet" styleClass="body-sm"/>
+                    </VBox>
+                    <Button fx:id="manageBackupsBtn" text="Manage Backups" styleClass="btn-primary"/>
+                </HBox>
+            </VBox>
+
+            <!-- Application Information -->
+            <VBox styleClass="card-lg" spacing="12">
+                <Label text="Application Information" styleClass="title-lg"/>
+                <VBox styleClass="surface-low-box" spacing="8" style="-fx-padding: 16;">
+                    <HBox spacing="8">
+                        <Label text="Application:" styleClass="label-md, text-muted" prefWidth="160"/>
+                        <Label fx:id="appVersionLabel" text="Quorix â€“ Desktop Password Manager v2.4.0" styleClass="body-md"/>
+                    </HBox>
+                    <HBox spacing="8">
+                        <Label text="Encryption:" styleClass="label-md, text-muted" prefWidth="160"/>
+                        <Label text="AES-256-GCM (128-bit tag) Â· PBKDF2-HMAC-SHA256 (310,000 iterations)" styleClass="body-md"/>
+                    </HBox>
+                    <HBox spacing="8">
+                        <Label text="Vault Database:" styleClass="label-md, text-muted" prefWidth="160"/>
+                        <Label fx:id="dbPathLabel" text="quorix.db" styleClass="mono-md" wrapText="true"/>
+                    </HBox>
+                    <HBox spacing="8">
+                        <Label text="Memory Model:" styleClass="label-md, text-muted" prefWidth="160"/>
+                        <Label text="Raw key arrays and char[] buffers are wiped on lock; JVM String objects remain garbage-collected."
+                               styleClass="body-sm" wrapText="true" HBox.hgrow="ALWAYS"/>
+                    </HBox>
+                </VBox>
+            </VBox>
+        </VBox>
+    </VBox>
+</ScrollPane>
