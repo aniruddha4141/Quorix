@@ -33,3 +33,63 @@ All themes share `src/main/resources/css/base.css` for typography (`Inter`, `Jet
 - **Sidebar & Topbar**: `AppShellController` wraps a `BorderPane` (`260px` left `VBox`, `64px` top `HBox`, center `StackPane` hosting active views, modals, and toast overlay).
 - **Icons**: Native JavaFX `SVGPath` vector icons via `IconFactory` (zero WebView, crisp at any Windows DPI scaling).
 - **Modals & Toasts**: In-window themed modal scrim (`modal-scrim` + `modal-card`) and bottom-right toast overlay (`toast-card`) with `FadeTransition`.
+
+## 4. Theme Gallery
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="images/dashboard-dark.png" alt="Quorix Dark" width="100%" /><br/>
+      <sub><b>Quorix Dark (Default)</b></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="images/theme-daylight-porcelain.png" alt="Daylight Porcelain" width="100%" /><br/>
+      <sub><b>Daylight Porcelain</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="images/theme-emerald-cipher.png" alt="Emerald Cipher" width="100%" /><br/>
+      <sub><b>Emerald Cipher</b></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="images/theme-nordic-frost.png" alt="Nordic Frost" width="100%" /><br/>
+      <sub><b>Nordic Frost</b></sub>
+    </td>
+  </tr>
+</table>
+
+## 5. Key Screen Previews
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="images/unlock-vault.png" alt="Unlock Vault" width="100%" /><br/>
+      <sub><b>Unlock / Lock Vault</b></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="images/all-passwords.png" alt="All Passwords" width="100%" /><br/>
+      <sub><b>All Passwords</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="images/password-generator.png" alt="Password Generator" width="100%" /><br/>
+      <sub><b>Password Generator</b></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="images/security-audit.png" alt="Security Audit" width="100%" /><br/>
+      <sub><b>Security Audit</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="images/settings-themes.png" alt="Settings" width="100%" /><br/>
+      <sub><b>Settings</b></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="images/backup-restore.png" alt="Backup and Restore" width="100%" /><br/>
+      <sub><b>Backup &amp; Restore</b></sub>
+    </td>
+  </tr>
+</table>

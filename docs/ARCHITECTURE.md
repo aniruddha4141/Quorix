@@ -45,6 +45,19 @@ flowchart LR
 - **Why KEK wraps DEK**: Changing the Master Password only re-wraps the DEK with a newly derived KEK and fresh salt inside a single SQLite transaction, avoiding fragile multi-row re-encryption failure states while keeping every record protected by AES-256-GCM.
 - **Backup Format**: `.quorixvault` files derive an independent archive key from the verifying Master Password and a fresh 16-byte salt, sealing the JSON `BackupPayload` with AES-256-GCM (`AAD: quorix:backup:v1`).
 
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="images/unlock-vault.png" alt="Vault Unlock Flow" width="100%" /><br/>
+      <sub>Master Password KEK unwrap gate (<code>UnlockVault.fxml</code>)</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="images/backup-restore.png" alt="Encrypted Backup Flow" width="100%" /><br/>
+      <sub>Encrypted <code>.quorixvault</code> export &amp; verification (<code>BackupRestore.fxml</code>)</sub>
+    </td>
+  </tr>
+</table>
+
 ---
 
 ## SQLite Schema (`quorix.db`)

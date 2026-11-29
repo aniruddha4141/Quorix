@@ -79,3 +79,19 @@ jpackage `
 ## Vault Data Location
 
 Installed builds store encrypted vault data in `%USERPROFILE%\.quorix\quorix.db` so user data remains writable outside `C:\Program Files\Quorix`.
+
+---
+
+## 5. Quorix-Themed Windows Setup Wizard (`Setup.exe`)
+
+Quorix also includes a native `.NET 4.8` WPF installer (`installer\QuorixSetup\SetupProgram.cs`) styled with the **Quorix Dark** palette. It embeds the `jpackage` portable archive (`Quorix-2.4.0-windows-x64.zip`), presents the Terms of Service & MIT License, configures Desktop/Start Menu shortcuts, and registers Windows Installed Apps uninstall support.
+
+<div align="center">
+  <img src="images/setup-installer.png" alt="Quorix Windows Installer Wizard" width="760" />
+</div>
+
+To rebuild `Release\Setup.exe` after creating `Release\Quorix-2.4.0-windows-x64.zip`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\installer\QuorixSetup\build-setup.ps1
+```

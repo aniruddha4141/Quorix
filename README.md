@@ -12,6 +12,12 @@
 
 </div>
 
+<br/>
+
+<div align="center">
+  <img src="docs/images/dashboard-dark.png" alt="Quorix Vault Overview – Quorix Dark Theme" width="900" />
+</div>
+
 ---
 
 ## Overview
@@ -39,9 +45,46 @@ Its UI is built from the Quorix design system in native JavaFX layouts, FXML tem
 
 ---
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/images/all-passwords.png" alt="All Passwords" width="100%" /><br/>
+      <sub><b>All Passwords</b> — Search, category filters, sorting &amp; quick actions</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/images/password-generator.png" alt="Password Generator" width="100%" /><br/>
+      <sub><b>Password Generator</b> — <code>SecureRandom</code> generator &amp; live entropy meter</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/images/security-audit.png" alt="Security Audit" width="100%" /><br/>
+      <sub><b>Security Audit</b> — Local detection of weak &amp; reused credentials</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/images/settings-themes.png" alt="Settings and Themes" width="100%" /><br/>
+      <sub><b>Settings</b> — Live theme switcher, auto-lock &amp; clipboard clearing</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/images/backup-restore.png" alt="Backup and Restore" width="100%" /><br/>
+      <sub><b>Backup &amp; Restore</b> — Encrypted <code>.quorixvault</code> export &amp; validation</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/images/unlock-vault.png" alt="Unlock Vault" width="100%" /><br/>
+      <sub><b>Vault Lock Screen</b> — AES-256-GCM unlock with hint &amp; vault status</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
 ## Themes
 
-Quorix ships with all four Stitch themes, switchable live from **Settings → Appearance** and persisted in SQLite:
+Quorix ships with all four themes, switchable live from **Settings → Appearance** and persisted in SQLite:
 
 | Theme | Style | Background | Primary | Primary Container |
 | :--- | :--- | :--- | :--- | :--- |
@@ -49,6 +92,29 @@ Quorix ships with all four Stitch themes, switchable live from **Settings → Ap
 | **Daylight Porcelain** | Crisp light mode | `#F8F9FF` | `#1E30B2` | `#3B4CCA` |
 | **Emerald Cipher** | Dark pine-charcoal | `#0B1612` | `#68DBA9` | `#006C4A` |
 | **Nordic Frost** | Arctic fjord-slate | `#0E141C` | `#93CCFF` | `#006398` |
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/images/dashboard-dark.png" alt="Quorix Dark Theme" width="100%" /><br/>
+      <sub><b>Quorix Dark (Default)</b></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/images/theme-daylight-porcelain.png" alt="Daylight Porcelain Theme" width="100%" /><br/>
+      <sub><b>Daylight Porcelain</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/images/theme-emerald-cipher.png" alt="Emerald Cipher Theme" width="100%" /><br/>
+      <sub><b>Emerald Cipher</b></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/images/theme-nordic-frost.png" alt="Nordic Frost Theme" width="100%" /><br/>
+      <sub><b>Nordic Frost</b></sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
@@ -90,9 +156,10 @@ java -Dquorix.db.path=./quorix.db -jar target/quorix-2.4.0.jar
 │   ├── workflows/ci.yml            # GitHub Actions build & test pipeline
 │   └── PULL_REQUEST_TEMPLATE.md
 ├── docs/
+│   ├── images/                     # Application & theme screenshots
 │   ├── ARCHITECTURE.md             # System, database, and cryptographic architecture
 │   ├── DESIGN_REFERENCE.md         # Screen, layout, and theme token specification
-│   └── WINDOWS_PACKAGING.md        # Windows .exe / .msi packaging with jpackage
+│   └── WINDOWS_PACKAGING.md        # Windows .exe / Setup.exe packaging guide
 ├── src/
 │   ├── main/
 │   │   ├── java/com/quorix/passwordmanager/
