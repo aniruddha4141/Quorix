@@ -68,16 +68,16 @@
         <VBox HBox.hgrow="ALWAYS" spacing="20" style="-fx-padding: 32;">
             <HBox alignment="CENTER_LEFT" spacing="12">
                 <VBox spacing="4" HBox.hgrow="ALWAYS">
-                    <Label fx:id="stepHeadingLabel" text="Set your Master Password" styleClass="headline-md"/>
-                    <Label fx:id="stepSubheadingLabel" text="Choose a memorable passphrase of at least 12 characters." styleClass="body-md" style="-fx-text-fill: -pv-text-muted;" wrapText="true"/>
+                    <Label fx:id="stepHeadingLabel" text="Welcome to Quorix" styleClass="headline-md"/>
+                    <Label fx:id="stepSubheadingLabel" text="Zero-knowledge local password management for desktop." styleClass="body-md" style="-fx-text-fill: -pv-text-muted;" wrapText="true"/>
                 </VBox>
-                <Label fx:id="stepPillLabel" text="Step 2 of 3" styleClass="pill-badge"/>
+                <Label fx:id="stepPillLabel" text="Step 1 of 3" styleClass="pill-badge"/>
             </HBox>
 
             <!-- Step Content Host -->
             <StackPane VBox.vgrow="ALWAYS" alignment="TOP_LEFT">
                 <!-- STEP 1: Welcome & Local Storage / Restore -->
-                <VBox fx:id="step1Pane" spacing="16" visible="false" managed="false">
+                <VBox fx:id="step1Pane" spacing="16">
                     <VBox styleClass="surface-low-box" spacing="10" style="-fx-padding: 18;">
                         <Label text="Offline-First Cryptographic Architecture" styleClass="title-md"/>
                         <Label text="• AES-256-GCM authenticated encryption with unique random nonces" styleClass="body-md" style="-fx-text-fill: -pv-text-muted;" wrapText="true"/>
@@ -92,7 +92,7 @@
                 </VBox>
 
                 <!-- STEP 2: Create Master Password -->
-                <VBox fx:id="step2Pane" spacing="14">
+                <VBox fx:id="step2Pane" spacing="14" visible="false" managed="false">
                     <VBox spacing="6">
                         <Label text="Vault owner email" styleClass="label-md"/>
                         <TextField fx:id="ownerEmailField" promptText="e.g. alex.chen@proton.me" styleClass="field-input"/>

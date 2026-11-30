@@ -48,6 +48,16 @@ class JavaFxViewsAndThemesTest {
 
                 // 1. Welcome & Setup
                 nav.showInitialScreen();
+                javafx.scene.Parent welcomeRoot = nav.getScene().getRoot();
+                javafx.scene.control.Label stepPill = (javafx.scene.control.Label) welcomeRoot.lookup("#stepPillLabel");
+                assertNotNull(stepPill, "#stepPillLabel should exist on Welcome screen");
+                assertEquals("Step 1 of 3", stepPill.getText(), "Initial Welcome screen must start on Step 1");
+                javafx.scene.Node step1Pane = welcomeRoot.lookup("#step1Pane");
+                javafx.scene.Node step2Pane = welcomeRoot.lookup("#step2Pane");
+                assertNotNull(step1Pane);
+                assertNotNull(step2Pane);
+                assertTrue(step1Pane.isVisible(), "Step 1 pane should be visible initially");
+                assertFalse(step2Pane.isVisible(), "Step 2 pane should be hidden initially");
 
                 // Create vault & seed 1 credential for details/edit views
                 ctx.getVaultService().createVault("smoke@quorix.local", "SmokeMaster#2026!".toCharArray(), "hint");

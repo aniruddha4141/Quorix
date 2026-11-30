@@ -76,7 +76,7 @@ public class WelcomeSetupController {
     private AppContext context;
     private final List<Region> strengthSegments = new ArrayList<>();
     private boolean pwVisible = false;
-    private int currentStep = 2;
+    private int currentStep = 1;
 
     public void init(NavigationManager navigation, AppContext context) {
         this.navigation = navigation;
@@ -123,7 +123,7 @@ public class WelcomeSetupController {
         primaryBtn.setGraphicTextGap(8);
         primaryBtn.setContentDisplay(javafx.scene.control.ContentDisplay.RIGHT);
 
-        setStep(2);
+        setStep(1);
     }
 
     private void togglePasswordVisibility() {
