@@ -15,6 +15,7 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
@@ -24,6 +25,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -31,7 +33,12 @@ import java.util.List;
  */
 public class AllPasswordsController {
 
+    private static final int TABLE_BATCH_SIZE = 40;
+    private static final int GRID_BATCH_SIZE = 30;
+
+    @FXML private ScrollPane rootScrollPane;
     @FXML private Label countSubtitleLabel;
+    @FXML private Button autoSortBtn;
     @FXML private Button addPasswordBtn;
     @FXML private FlowPane categoryPillsPane;
     @FXML private StackPane filterSearchIcon;
@@ -47,10 +54,26 @@ public class AllPasswordsController {
     private Long selectedCategoryId;
     private boolean gridMode = false;
 
+    private List<Credential> cachedAllCredentials = List.of();
+    private List<Category> cachedCategories = List.of();
+    private List<Credential> currentResults = List.of();
+    private int renderedCount = 0;
+    private VBox activeTableCard;
+    private GridPane activeGrid;
+    private HBox activeLoadMoreBar;
+
     public void init(NavigationManager navigation, AppContext context, Long initialCategoryId, String initialQuery) {
         this.navigation = navigation;
         this.context = context;
         this.selectedCategoryId = initialCategoryId;
+
+        autoSortBtn.setGraphic(IconFactory.createThemed("autorenew", 16, "-pv-text"));
+        autoSortBtn.setGraphicTextGap(8);
+        autoSortBtn.setOnAction(e -> UiComponents.openAutoSortModal(navigation, context, () -> {
+            reloadVaultCache();
+            renderCategoryPills();
+            renderCredentials();
+        }));
 
         addPasswordBtn.setGraphic(IconFactory.createThemed("add", 16, "-pv-on-primary-container"));
         addPasswordBtn.setGraphicTextGap(8);
@@ -77,9 +100,23 @@ public class AllPasswordsController {
             renderCredentials();
         });
 
+        if (rootScrollPane != null) {
+            rootScrollPane.vvalueProperty().addListener((obs, oldVal, newVal) -> {
+                if (newVal.doubleValue() >= 0.85 && renderedCount < currentResults.size()) {
+                    appendNextBatch();
+                }
+            });
+        }
+
+        reloadVaultCache();
         updateViewToggleStyles();
         renderCategoryPills();
         renderCredentials();
+    }
+
+    private void reloadVaultCache() {
+        cachedAllCredentials = new ArrayList<>(context.getVaultService().listAllCredentials());
+        cachedCategories = context.getVaultService().listCategories();
     }
 
     private void updateViewToggleStyles() {
@@ -91,8 +128,8 @@ public class AllPasswordsController {
 
     private void renderCategoryPills() {
         categoryPillsPane.getChildren().clear();
-        List<Credential> all = context.getVaultService().listAllCredentials();
-        List<Category> categories = context.getVaultService().listCategories();
+        List<Credential> all = cachedAllCredentials;
+        List<Category> categories = cachedCategories;
 
         countSubtitleLabel.setText(all.size() + " encrypted credential" + (all.size() == 1 ? "" : "s") + " stored in your local vault.");
 
@@ -125,10 +162,15 @@ public class AllPasswordsController {
 
     private void renderCredentials() {
         credentialsHost.getChildren().clear();
-        List<Credential> results = context.getVaultService().searchAndFilter(
-                filterSearchField.getText(), selectedCategoryId, sortCombo.getValue());
+        activeTableCard = null;
+        activeGrid = null;
+        activeLoadMoreBar = null;
+        renderedCount = 0;
 
-        if (results.isEmpty()) {
+        currentResults = context.getVaultService().filterAndSort(
+                cachedAllCredentials, filterSearchField.getText(), selectedCategoryId, sortCombo.getValue());
+
+        if (currentResults.isEmpty()) {
             boolean hasFilter = (filterSearchField.getText() != null && !filterSearchField.getText().isBlank())
                     || selectedCategoryId != null;
             credentialsHost.getChildren().add(UiComponents.createEmptyState(
@@ -147,29 +189,49 @@ public class AllPasswordsController {
         }
 
         if (gridMode) {
-            renderGrid(results);
+            renderGrid();
         } else {
-            renderTable(results);
+            renderTable();
         }
+        appendNextBatch();
     }
 
-    private void renderTable(List<Credential> items) {
-        VBox tableCard = new VBox();
-        tableCard.setStyle("-fx-background-color: -pv-surface-container; -fx-border-color: -pv-outline-variant; -fx-border-width: 1; -fx-border-radius: 16; -fx-background-radius: 16;");
+    private void renderTable() {
+        activeTableCard = new VBox();
+        activeTableCard.setStyle("-fx-background-color: -pv-surface-container; -fx-border-color: -pv-outline-variant; -fx-border-width: 1; -fx-border-radius: 16; -fx-background-radius: 16;");
 
         HBox header = new HBox(16);
         header.getStyleClass().add("table-header-row");
         header.setAlignment(Pos.CENTER_LEFT);
         header.getChildren().addAll(
-                headerCell("Website", 240, true),
-                headerCell("Username", 200, true),
-                headerCell("Password", 130, false),
-                headerCell("Category", 120, false),
-                headerCell("Updated", 110, false),
-                headerCell("Actions", 140, false)
+                headerCell("Website", 200, 240, true),
+                headerCell("Username", 150, 200, true),
+                headerCell("Password", 130, 130, false),
+                headerCell("Category", 120, 120, false),
+                headerCell("Updated", 110, 110, false),
+                headerCell("Actions", 140, 140, false)
         );
-        tableCard.getChildren().add(header);
+        activeTableCard.getChildren().add(header);
+        credentialsHost.getChildren().add(activeTableCard);
+    }
 
+    private void appendNextBatch() {
+        if (renderedCount >= currentResults.size()) {
+            return;
+        }
+        int batchSize = gridMode ? GRID_BATCH_SIZE : TABLE_BATCH_SIZE;
+        int end = Math.min(renderedCount + batchSize, currentResults.size());
+        List<Credential> slice = currentResults.subList(renderedCount, end);
+        if (gridMode) {
+            appendGridItems(slice, renderedCount);
+        } else {
+            appendTableRows(slice);
+        }
+        renderedCount = end;
+        updateLoadMoreBar();
+    }
+
+    private void appendTableRows(List<Credential> items) {
         for (Credential c : items) {
             HBox row = new HBox(16);
             row.getStyleClass().add("table-data-row");
@@ -178,13 +240,15 @@ public class AllPasswordsController {
             // Website cell
             HBox siteCell = new HBox(12);
             siteCell.setAlignment(Pos.CENTER_LEFT);
-            siteCell.setPrefWidth(240);
-            siteCell.setMinWidth(200);
-            HBox.setHgrow(siteCell, Priority.ALWAYS);
+            configureColumn(siteCell, 200, 240, true);
             siteCell.setStyle("-fx-cursor: hand;");
             siteCell.setOnMouseClicked(e -> navigation.openPasswordDetails(c.getId()));
-            StackPane avatar = UiComponents.createSiteAvatar(c.getInitials(), c.getId(), false);
+            StackPane avatar = UiComponents.createSiteAvatar(
+                c.getInitials(), c.getId(), false,
+                c.getWebsiteUrl().isBlank() ? c.getWebsiteName() : c.getWebsiteUrl());
             VBox siteText = new VBox(1);
+            siteText.setMinWidth(0);
+            HBox.setHgrow(siteText, Priority.ALWAYS);
             Label siteTitle = new Label(c.getWebsiteName());
             siteTitle.getStyleClass().add("title-md");
             Label siteDomain = new Label(c.getDisplayDomain().isEmpty() ? "—" : c.getDisplayDomain());
@@ -195,20 +259,16 @@ public class AllPasswordsController {
             // Username cell
             Label userLbl = new Label(c.getUsername().isBlank() ? "—" : c.getUsername());
             userLbl.getStyleClass().addAll("body-md", "text-muted");
-            userLbl.setPrefWidth(200);
-            userLbl.setMinWidth(140);
-            HBox.setHgrow(userLbl, Priority.ALWAYS);
+            configureColumn(userLbl, 150, 200, true);
 
             // Masked Password cell
             Label pwLbl = new Label("••••••••••••");
             pwLbl.getStyleClass().add("mono-md");
-            pwLbl.setPrefWidth(130);
-            pwLbl.setMinWidth(110);
+            configureColumn(pwLbl, 130, 130, false);
 
             // Category cell
             StackPane catCell = new StackPane();
-            catCell.setPrefWidth(120);
-            catCell.setMinWidth(100);
+            configureColumn(catCell, 120, 120, false);
             catCell.setAlignment(Pos.CENTER_LEFT);
             Label catBadge = new Label(c.getCategoryName() != null ? c.getCategoryName() : "Other");
             catBadge.getStyleClass().add("pill-badge");
@@ -217,29 +277,28 @@ public class AllPasswordsController {
             // Updated cell
             Label updLbl = new Label(DateFormatter.formatDate(c.getUpdatedAt()));
             updLbl.getStyleClass().add("body-sm");
-            updLbl.setPrefWidth(110);
-            updLbl.setMinWidth(95);
+            configureColumn(updLbl, 110, 110, false);
 
             // Actions cell
             HBox actions = buildRowActions(c);
-            actions.setPrefWidth(140);
-            actions.setMinWidth(140);
+            configureColumn(actions, 140, 140, false);
             actions.setAlignment(Pos.CENTER_RIGHT);
 
             row.getChildren().addAll(siteCell, userLbl, pwLbl, catCell, updLbl, actions);
-            tableCard.getChildren().add(row);
+            activeTableCard.getChildren().add(row);
         }
-
-        credentialsHost.getChildren().add(tableCard);
     }
 
-    private void renderGrid(List<Credential> items) {
-        GridPane grid = new GridPane();
-        grid.setHgap(16);
-        grid.setVgap(16);
+    private void renderGrid() {
+        activeGrid = new GridPane();
+        activeGrid.setHgap(16);
+        activeGrid.setVgap(16);
+        credentialsHost.getChildren().add(activeGrid);
+    }
 
-        int col = 0;
-        int row = 0;
+    private void appendGridItems(List<Credential> items, int startIndex) {
+        int col = startIndex % 3;
+        int row = startIndex / 3;
         for (Credential c : items) {
             VBox card = new VBox(14);
             card.getStyleClass().add("card");
@@ -249,17 +308,20 @@ public class AllPasswordsController {
 
             HBox top = new HBox(12);
             top.setAlignment(Pos.CENTER_LEFT);
-            StackPane avatar = UiComponents.createSiteAvatar(c.getInitials(), c.getId(), false);
+            StackPane avatar = UiComponents.createSiteAvatar(
+                c.getInitials(), c.getId(), false,
+                c.getWebsiteUrl().isBlank() ? c.getWebsiteName() : c.getWebsiteUrl());
             VBox titles = new VBox(2);
+            titles.setMinWidth(0);
+            HBox.setHgrow(titles, Priority.ALWAYS);
             Label name = new Label(c.getWebsiteName());
             name.getStyleClass().add("title-lg");
             Label user = new Label(c.getUsername().isBlank() ? c.getDisplayDomain() : c.getUsername());
             user.getStyleClass().add("body-sm");
             titles.getChildren().addAll(name, user);
-            Region sp = new Region();
-            HBox.setHgrow(sp, Priority.ALWAYS);
             Button favBtn = createFavoriteButton(c);
-            top.getChildren().addAll(avatar, titles, sp, favBtn);
+            favBtn.setMinWidth(Region.USE_PREF_SIZE);
+            top.getChildren().addAll(avatar, titles, favBtn);
 
             HBox pwBox = new HBox(8);
             pwBox.getStyleClass().add("surface-low-box");
@@ -284,7 +346,7 @@ public class AllPasswordsController {
             footer.getChildren().addAll(detailsBtn, copyBtn);
 
             card.getChildren().addAll(top, pwBox, footer);
-            grid.add(card, col, row);
+            activeGrid.add(card, col, row);
 
             col++;
             if (col >= 3) {
@@ -292,7 +354,43 @@ public class AllPasswordsController {
                 row++;
             }
         }
-        credentialsHost.getChildren().add(grid);
+    }
+
+    private void updateLoadMoreBar() {
+        if (activeLoadMoreBar != null) {
+            credentialsHost.getChildren().remove(activeLoadMoreBar);
+            activeLoadMoreBar = null;
+        }
+        if (renderedCount >= currentResults.size()) {
+            return;
+        }
+        HBox bar = new HBox(12);
+        bar.setAlignment(Pos.CENTER);
+        bar.setPadding(new Insets(8, 0, 8, 0));
+
+        Label status = new Label("Showing " + renderedCount + " of " + currentResults.size() + " credentials");
+        status.getStyleClass().addAll("body-sm", "text-muted");
+
+        Button loadMoreBtn = new Button("Load More");
+        loadMoreBtn.getStyleClass().add("btn-secondary");
+        loadMoreBtn.setOnAction(e -> appendNextBatch());
+
+        Button showAllBtn = new Button("Show All (" + currentResults.size() + ")");
+        showAllBtn.getStyleClass().add("btn-secondary");
+        showAllBtn.setOnAction(e -> {
+            List<Credential> rest = currentResults.subList(renderedCount, currentResults.size());
+            if (gridMode) {
+                appendGridItems(rest, renderedCount);
+            } else {
+                appendTableRows(rest);
+            }
+            renderedCount = currentResults.size();
+            updateLoadMoreBar();
+        });
+
+        bar.getChildren().addAll(status, loadMoreBtn, showAllBtn);
+        activeLoadMoreBar = bar;
+        credentialsHost.getChildren().add(bar);
     }
 
     private HBox buildRowActions(Credential c) {
@@ -322,17 +420,23 @@ public class AllPasswordsController {
     private Button createFavoriteButton(Credential c) {
         Button favBtn = new Button();
         favBtn.getStyleClass().add("btn-ghost-icon");
-        favBtn.setGraphic(IconFactory.createThemed(
-                c.isFavorite() ? "star" : "star_outline",
-                18,
-                c.isFavorite() ? "-pv-warning" : "-pv-outline"));
+        updateFavoriteIcon(favBtn, c.isFavorite());
         favBtn.setOnAction(e -> {
-            context.getVaultService().toggleFavorite(c.getId(), !c.isFavorite());
+            boolean nextFav = !c.isFavorite();
+            context.getVaultService().toggleFavorite(c.getId(), nextFav);
+            c.setFavorite(nextFav);
+            updateFavoriteIcon(favBtn, nextFav);
             navigation.refreshSidebarStats();
-            renderCredentials();
-            navigation.showToast(c.isFavorite() ? "Removed from favorites" : "Pinned to favorites", false);
+            navigation.showToast(nextFav ? "Pinned to favorites" : "Removed from favorites", false);
         });
         return favBtn;
+    }
+
+    private void updateFavoriteIcon(Button favBtn, boolean favorite) {
+        favBtn.setGraphic(IconFactory.createThemed(
+                favorite ? "star" : "star_outline",
+                18,
+                favorite ? "-pv-warning" : "-pv-outline"));
     }
 
     private void copyPassword(Credential c) {
@@ -367,6 +471,7 @@ public class AllPasswordsController {
         deleteBtn.getStyleClass().add("btn-destructive");
         deleteBtn.setOnAction(e -> {
             context.getVaultService().deleteCredential(c.getId());
+            reloadVaultCache();
             navigation.closeModal();
             navigation.refreshSidebarStats();
             renderCategoryPills();
@@ -379,16 +484,24 @@ public class AllPasswordsController {
         navigation.showModal(modal);
     }
 
-    private Label headerCell(String text, double prefWidth, boolean grow) {
+    private Label headerCell(String text, double minWidth, double prefWidth, boolean grow) {
         Label lbl = new Label(text);
         lbl.getStyleClass().addAll("label-md", "text-muted");
-        lbl.setPrefWidth(prefWidth);
-        if (grow) {
-            HBox.setHgrow(lbl, Priority.ALWAYS);
-        }
+        configureColumn(lbl, minWidth, prefWidth, grow);
         if ("Actions".equals(text)) {
             lbl.setAlignment(Pos.CENTER_RIGHT);
         }
         return lbl;
+    }
+
+    private static void configureColumn(Region node, double minWidth, double prefWidth, boolean grow) {
+        node.setMinWidth(minWidth);
+        node.setPrefWidth(prefWidth);
+        if (grow) {
+            node.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(node, Priority.ALWAYS);
+        } else {
+            node.setMaxWidth(prefWidth);
+        }
     }
 }

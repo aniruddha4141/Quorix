@@ -29,6 +29,7 @@ public class CategoriesController {
     };
 
     @FXML private Label subtitleLabel;
+    @FXML private Button autoSortBtn;
     @FXML private Button newCategoryBtn;
     @FXML private VBox categoriesHost;
 
@@ -38,6 +39,11 @@ public class CategoriesController {
     public void init(NavigationManager navigation, AppContext context) {
         this.navigation = navigation;
         this.context = context;
+
+        autoSortBtn.setGraphic(IconFactory.createThemed("autorenew", 16, "-pv-text"));
+        autoSortBtn.setGraphicTextGap(8);
+        autoSortBtn.setOnAction(e -> com.quorix.passwordmanager.utilities.UiComponents.openAutoSortModal(
+                navigation, context, this::renderCategories));
 
         newCategoryBtn.setGraphic(IconFactory.createThemed("create_new_folder", 16, "-pv-on-primary-container"));
         newCategoryBtn.setGraphicTextGap(8);

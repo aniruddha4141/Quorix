@@ -90,7 +90,9 @@ public class DashboardController {
     private void loadRealMetrics() {
         List<Credential> all = context.getVaultService().listAllCredentials();
         List<Category> categories = context.getVaultService().listCategories();
-        DashboardSummary summary = context.getSecurityAuditService().buildDashboardSummary(all, categories);
+        var settings = context.getSettingsService().getSettings();
+        DashboardSummary summary = context.getSecurityAuditService().buildDashboardSummary(
+                all, categories, settings.getAuditSkippedIds(), settings.isAuditSkipAll());
 
         kpiTotalValue.setText(Integer.toString(summary.totalAccounts()));
         kpiTotalSub.setText("Across " + summary.categoryCount() + " categories");
@@ -158,7 +160,9 @@ public class DashboardController {
             row.getStyleClass().add("list-row");
             row.setAlignment(Pos.CENTER_LEFT);
 
-            StackPane avatar = UiComponents.createSiteAvatar(c.getInitials(), c.getId(), false);
+            StackPane avatar = UiComponents.createSiteAvatar(
+                c.getInitials(), c.getId(), false,
+                c.getWebsiteUrl().isBlank() ? c.getWebsiteName() : c.getWebsiteUrl());
             VBox textCol = new VBox(2);
             Label site = new Label(c.getWebsiteName());
             site.getStyleClass().add("title-md");

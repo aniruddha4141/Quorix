@@ -24,14 +24,31 @@ import java.util.stream.Collectors;
 public class SecurityAuditService {
 
     public AuditReport analyze(List<Credential> credentials) {
+        return analyze(credentials, Set.of(), false);
+    }
+
+    public AuditReport analyze(List<Credential> credentials, Set<Long> skippedCredentialIds, boolean skipAll) {
         if (credentials == null || credentials.isEmpty()) {
             return new AuditReport(0, 0, 0, 0, 0, 0, 100, "Excellent", List.of());
+        }
+        if (skipAll) {
+            int total = credentials.size();
+            return new AuditReport(total, 0, 0, 0, 0, total, 100, "Excellent", List.of());
+        }
+
+        Set<Long> skipped = skippedCredentialIds != null ? skippedCredentialIds : Set.of();
+        List<Credential> activeCredentials = credentials.stream()
+                .filter(c -> !skipped.contains(c.getId()))
+                .toList();
+        if (activeCredentials.isEmpty()) {
+            int total = credentials.size();
+            return new AuditReport(total, 0, 0, 0, 0, total, 100, "Excellent", List.of());
         }
 
         Map<String, List<Credential>> byPassword = new HashMap<>();
         Map<String, List<Credential>> bySiteAndUser = new HashMap<>();
 
-        for (Credential c : credentials) {
+        for (Credential c : activeCredentials) {
             String pw = c.getPassword() == null ? "" : c.getPassword();
             byPassword.computeIfAbsent(pw, k -> new ArrayList<>()).add(c);
 
@@ -50,7 +67,7 @@ public class SecurityAuditService {
         Set<Long> duplicateIds = new HashSet<>();
 
         // 1. Weak passwords
-        for (Credential c : credentials) {
+        for (Credential c : activeCredentials) {
             PasswordStrengthAnalyzer.Assessment assessment = PasswordStrengthAnalyzer.analyze(c.getPassword());
             if (assessment.isWeak()) {
                 weakIds.add(c.getId());
@@ -120,7 +137,12 @@ public class SecurityAuditService {
     }
 
     public DashboardSummary buildDashboardSummary(List<Credential> credentials, List<Category> categories) {
-        AuditReport audit = analyze(credentials);
+        return buildDashboardSummary(credentials, categories, Set.of(), false);
+    }
+
+    public DashboardSummary buildDashboardSummary(List<Credential> credentials, List<Category> categories,
+                                                  Set<Long> skippedCredentialIds, boolean skipAll) {
+        AuditReport audit = analyze(credentials, skippedCredentialIds, skipAll);
         int favorites = (int) credentials.stream().filter(Credential::isFavorite).count();
 
         List<Credential> recentlyAccessed = credentials.stream()

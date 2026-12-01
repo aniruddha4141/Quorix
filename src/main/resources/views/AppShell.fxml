@@ -21,7 +21,7 @@
                     <StackPane fx:id="brandIconContainer" styleClass="brand-icon-box"/>
                     <VBox spacing="1">
                         <Label text="Quorix" styleClass="title-lg"/>
-                        <Label fx:id="vaultSubtitleLabel" text="Vault v2.5" styleClass="body-sm"/>
+                        <Label fx:id="vaultSubtitleLabel" text="Vault v2.5.1" styleClass="body-sm"/>
                     </VBox>
                 </HBox>
 
@@ -32,6 +32,7 @@
                     <Button fx:id="navFavorites" maxWidth="Infinity" styleClass="nav-item"/>
                     <Button fx:id="navCategories" maxWidth="Infinity" styleClass="nav-item"/>
                     <Button fx:id="navGenerator" maxWidth="Infinity" styleClass="nav-item"/>
+                    <Button fx:id="navAuthenticator" maxWidth="Infinity" styleClass="nav-item"/>
                     <Button fx:id="navSecurityAudit" maxWidth="Infinity" styleClass="nav-item"/>
                     <Button fx:id="navSettings" maxWidth="Infinity" styleClass="nav-item"/>
                     <Button fx:id="navBackupRestore" maxWidth="Infinity" styleClass="nav-item"/>

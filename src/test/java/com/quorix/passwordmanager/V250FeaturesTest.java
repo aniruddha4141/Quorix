@@ -74,7 +74,7 @@ class V250FeaturesTest {
                 """);
 
         CsvImportPreview chromePreview = ctx.getCsvImportService().parseCsv(chromeCsv);
-        assertEquals("Chrome / Edge CSV", chromePreview.detectedFormat());
+        assertEquals("Google Passwords / Browser CSV", chromePreview.detectedFormat());
         assertEquals(2, chromePreview.entries().size());
         ImportResult chromeRes = ctx.getCsvImportService().importPreview(chromePreview, true);
         assertEquals(2, chromeRes.importedCount());
@@ -171,5 +171,148 @@ class V250FeaturesTest {
 
         pm.setActiveProfile(pm.listProfiles().get(0).getId());
         assertEquals("Alice Chen", pm.getActiveProfile().orElseThrow().getDisplayName());
+    }
+
+    @Test
+    void googleAuthenticatorMigrationAndAegisJsonImportIntoAuthenticatorVault() throws Exception {
+        Path db = tempDir.resolve("auth-2fa.db");
+        AppContext ctx = new AppContext(db);
+        ctx.getVaultService().createVault("Alex Chen", "MasterPass#2026!".toCharArray(), "");
+
+        // Build a valid Google Authenticator protobuf MigrationPayload:
+        // OtpParameters (field 1, wire 2): secret="12345678901234567890" (field 1), name="GitHub:alex" (field 2),
+        // issuer="GitHub" (field 3), algorithm=SHA1 (field 4=1), digits=6 (field 5=1), type=TOTP (field 6=2)
+        byte[] secret = "12345678901234567890".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        byte[] nameBytes = "GitHub:alex".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] issuerBytes = "GitHub".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        java.io.ByteArrayOutputStream inner = new java.io.ByteArrayOutputStream();
+        inner.write(0x0A); inner.write(secret.length); inner.writeBytes(secret);
+        inner.write(0x12); inner.write(nameBytes.length); inner.writeBytes(nameBytes);
+        inner.write(0x1A); inner.write(issuerBytes.length); inner.writeBytes(issuerBytes);
+        inner.write(0x20); inner.write(1);
+        inner.write(0x28); inner.write(1);
+        inner.write(0x30); inner.write(2);
+        byte[] innerBytes = inner.toByteArray();
+        java.io.ByteArrayOutputStream outer = new java.io.ByteArrayOutputStream();
+        outer.write(0x0A); outer.write(innerBytes.length); outer.writeBytes(innerBytes);
+        String b64 = Base64.getEncoder().encodeToString(outer.toByteArray());
+        String migrationUri = "otpauth-migration://offline?data="
+                + java.net.URLEncoder.encode(b64, java.nio.charset.StandardCharsets.UTF_8);
+
+        var migPreview = ctx.getTotpImportService().parseText(migrationUri);
+        assertEquals("Google Authenticator Migration", migPreview.detectedSource());
+        assertEquals(1, migPreview.keys().size());
+        assertEquals("GitHub", migPreview.keys().get(0).issuer());
+        assertEquals("alex", migPreview.keys().get(0).accountName());
+        assertEquals(1, ctx.getTotpImportService().importKeys(migPreview));
+
+        String aegisJson = """
+                {
+                  "db": {
+                    "entries": [
+                      {
+                        "type": "totp",
+                        "name": "alex@proton.me",
+                        "issuer": "Proton",
+                        "info": { "secret": "JBSWY3DPEHPK3PXP", "algo": "SHA1", "digits": 6, "period": 30 }
+                      }
+                    ]
+                  }
+                }
+                """;
+        var aegisPreview = ctx.getTotpImportService().parseText(aegisJson);
+        assertEquals("Aegis Authenticator JSON", aegisPreview.detectedSource());
+        assertEquals(1, ctx.getTotpImportService().importKeys(aegisPreview));
+
+        // Also verify direct QR PNG image decoding for Google Authenticator migration URI
+        var matrix = new com.google.zxing.qrcode.QRCodeWriter().encode(
+                migrationUri, com.google.zxing.BarcodeFormat.QR_CODE, 320, 320);
+        java.awt.image.BufferedImage qrImg = com.google.zxing.client.j2se.MatrixToImageWriter.toBufferedImage(matrix);
+        Path qrFile = tempDir.resolve("google-auth-export.png");
+        javax.imageio.ImageIO.write(qrImg, "png", qrFile.toFile());
+        var qrPreview = ctx.getTotpImportService().parseFile(qrFile);
+        assertEquals("Google Authenticator Migration", qrPreview.detectedSource());
+        assertEquals(1, qrPreview.keys().size());
+        assertEquals("GitHub", qrPreview.keys().get(0).issuer());
+
+        assertEquals(2, ctx.getVaultService().listTotpEntries().size());
+    }
+
+    @Test
+    void skipAuditSupportsIndividualMultiSelectAndSkipAllPersistence() {
+        Path db = tempDir.resolve("skip-audit.db");
+        AppContext ctx = new AppContext(db);
+        ctx.getVaultService().createVault("Alex", "MasterPass#2026!".toCharArray(), "");
+        long catId = ctx.getVaultService().listCategories().get(0).getId();
+
+        Credential c1 = ctx.getVaultService().addCredential("SiteA", "https://a.com", "u1", "weak1", catId, false, "");
+        Credential c2 = ctx.getVaultService().addCredential("SiteB", "https://b.com", "u2", "weak2", catId, false, "");
+        Credential c3 = ctx.getVaultService().addCredential("SiteC", "https://c.com", "u3", "weak3", catId, false, "");
+
+        var all = ctx.getVaultService().listAllCredentials();
+        assertEquals(3, ctx.getSecurityAuditService().analyze(all).getTotalIssueCount());
+
+        // Skip individual & multiple
+        var settings = ctx.getSettingsService().getSettings();
+        settings.setAuditSkippedIds(java.util.Set.of(c1.getId(), c2.getId()));
+        ctx.getSettingsService().save(settings);
+
+        AppContext reloaded = new AppContext(db);
+        var loadedSettings = reloaded.getSettingsService().getSettings();
+        assertEquals(2, loadedSettings.getAuditSkippedIds().size());
+        var filteredReport = reloaded.getSecurityAuditService().analyze(
+                all, loadedSettings.getAuditSkippedIds(), loadedSettings.isAuditSkipAll());
+        assertEquals(1, filteredReport.getTotalIssueCount());
+        assertEquals(c3.getId(), filteredReport.getIssues().get(0).credential().getId());
+
+        // Skip all clears all remaining audit alerts
+        loadedSettings.setAuditSkipAll(true);
+        reloaded.getSettingsService().save(loadedSettings);
+        var skipAllReport = reloaded.getSecurityAuditService().analyze(all, java.util.Set.of(), true);
+        assertEquals(0, skipAllReport.getTotalIssueCount());
+        assertEquals(100, skipAllReport.getHealthScore());
+    }
+
+    @Test
+    void faviconDomainResolverAndInitialsHandleWwwAndKnownIssuers() {
+        assertEquals("boot.dev", com.quorix.passwordmanager.services.FaviconService.resolveDomain("https://www.boot.dev/learn"));
+        assertEquals("boot.dev", com.quorix.passwordmanager.services.FaviconService.resolveDomain("www.boot.dev"));
+        assertEquals("github.com", com.quorix.passwordmanager.services.FaviconService.resolveDomain("GitHub"));
+        assertEquals("", com.quorix.passwordmanager.services.FaviconService.resolveDomain("Internal Lab"));
+
+        Credential c = new Credential();
+        c.setWebsiteName("www.boot.dev");
+        assertEquals("BO", c.getInitials());
+    }
+
+    @Test
+    void autoCategorizeSortsUncategorizedCredentialsIntoBuiltInCategories() {
+        Path db = tempDir.resolve("autosort.db");
+        AppContext ctx = new AppContext(db);
+        ctx.getVaultService().createVault("autosort@quorix.dev", "MasterPass#2026!".toCharArray(), "Test");
+
+        var categories = ctx.getVaultService().listCategories();
+        long otherId = categories.stream()
+                .filter(c -> "Other".equalsIgnoreCase(c.getName()))
+                .findFirst().orElseThrow().getId();
+
+        ctx.getVaultService().addCredential("GitHub", "https://github.com", "dev", "Pw#1234567890!", otherId, false, "", "");
+        ctx.getVaultService().addCredential("com.facebook.katana", "https://android://xyz", "user", "Pw#1234567890!", otherId, false, "", "");
+        ctx.getVaultService().addCredential("HDFC NetBanking", "https://netbanking.hdfcbank.com", "cust", "Pw#1234567890!", otherId, false, "", "");
+        ctx.getVaultService().addCredential("Amazon", "https://www.amazon.in", "shop", "Pw#1234567890!", otherId, false, "", "");
+        ctx.getVaultService().addCredential("Netflix", "https://netflix.com", "watch", "Pw#1234567890!", otherId, false, "", "");
+        ctx.getVaultService().addCredential("Gmail", "https://mail.google.com", "me", "Pw#1234567890!", otherId, false, "", "");
+
+        var res = ctx.getVaultService().autoCategorizeCredentials(true);
+        assertEquals(6, res.scanned());
+        assertEquals(6, res.updated());
+
+        var updated = ctx.getVaultService().listAllCredentials();
+        assertTrue(updated.stream().anyMatch(c -> "GitHub".equals(c.getWebsiteName()) && "Work".equals(c.getCategoryName())));
+        assertTrue(updated.stream().anyMatch(c -> "com.facebook.katana".equals(c.getWebsiteName()) && "Social Media".equals(c.getCategoryName())));
+        assertTrue(updated.stream().anyMatch(c -> "HDFC NetBanking".equals(c.getWebsiteName()) && "Banking".equals(c.getCategoryName())));
+        assertTrue(updated.stream().anyMatch(c -> "Amazon".equals(c.getWebsiteName()) && "Shopping".equals(c.getCategoryName())));
+        assertTrue(updated.stream().anyMatch(c -> "Netflix".equals(c.getWebsiteName()) && "Entertainment".equals(c.getCategoryName())));
+        assertTrue(updated.stream().anyMatch(c -> "Gmail".equals(c.getWebsiteName()) && "Email".equals(c.getCategoryName())));
     }
 }

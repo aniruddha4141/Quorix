@@ -82,6 +82,7 @@ class JavaFxViewsAndThemesTest {
                         AppRoute.CATEGORIES,
                         AppRoute.ADD_PASSWORD,
                         AppRoute.PASSWORD_GENERATOR,
+                        AppRoute.AUTHENTICATOR,
                         AppRoute.SECURITY_AUDIT,
                         AppRoute.SETTINGS,
                         AppRoute.BACKUP_RESTORE

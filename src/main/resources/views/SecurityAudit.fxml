@@ -19,7 +19,11 @@
                 <Label text="Security Audit" styleClass="headline-lg"/>
                 <Label fx:id="subtitleLabel" text="Local cryptographic analysis of your stored credentials." styleClass="body-md, text-muted"/>
             </VBox>
-            <Button fx:id="rescanBtn" text="Re-scan Vault" styleClass="btn-primary"/>
+            <HBox spacing="10" alignment="CENTER_RIGHT">
+                <Button fx:id="skipSelectedBtn" text="Skip Selected (0)" minWidth="-Infinity" disable="true" styleClass="btn-secondary"/>
+                <Button fx:id="skipAllBtn" text="Skip All" minWidth="-Infinity" styleClass="btn-secondary"/>
+                <Button fx:id="rescanBtn" text="Re-scan Vault" minWidth="-Infinity" styleClass="btn-primary"/>
+            </HBox>
         </HBox>
 
         <!-- Summary KPI Row -->
@@ -69,6 +73,7 @@
                 <Label text="Actionable Recommendations" styleClass="title-lg"/>
                 <Label fx:id="scorePillLabel" text="Score: 100/100" styleClass="badge-success"/>
                 <Region HBox.hgrow="ALWAYS"/>
+                <Button fx:id="restoreSkippedBtn" text="Restore Skipped (0)" visible="false" managed="false" minWidth="-Infinity" styleClass="btn-link"/>
                 <Label fx:id="issuesCountLabel" text="0 issues found" styleClass="label-md, text-muted"/>
             </HBox>
             <VBox fx:id="issuesListBox"/>

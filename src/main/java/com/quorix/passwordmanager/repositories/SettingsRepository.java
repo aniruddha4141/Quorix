@@ -10,7 +10,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * JDBC repository for persistent key-value application settings.
@@ -51,6 +54,8 @@ public class SettingsRepository {
         settings.setQuickUnlockEnabled(Boolean.parseBoolean(map.getOrDefault("quick_unlock_enabled", "false")));
         settings.setDpapiWrappedDek(map.getOrDefault("dpapi_wrapped_dek", ""));
         settings.setCheckForUpdates(Boolean.parseBoolean(map.getOrDefault("check_for_updates", "true")));
+        settings.setAuditSkipAll(Boolean.parseBoolean(map.getOrDefault("audit_skip_all", "false")));
+        settings.setAuditSkippedIds(parseLongSet(map.get("audit_skipped_ids")));
         return settings;
     }
 
@@ -65,6 +70,12 @@ public class SettingsRepository {
                 upsert(conn, "quick_unlock_enabled", Boolean.toString(settings.isQuickUnlockEnabled()));
                 upsert(conn, "dpapi_wrapped_dek", settings.getDpapiWrappedDek() != null ? settings.getDpapiWrappedDek() : "");
                 upsert(conn, "check_for_updates", Boolean.toString(settings.isCheckForUpdates()));
+                upsert(conn, "audit_skip_all", Boolean.toString(settings.isAuditSkipAll()));
+                String skippedCsv = settings.getAuditSkippedIds().stream()
+                        .sorted()
+                        .map(String::valueOf)
+                        .collect(Collectors.joining(","));
+                upsert(conn, "audit_skipped_ids", skippedCsv);
                 if (settings.getLastBackupAt() != null) {
                     upsert(conn, "last_backup_at", settings.getLastBackupAt().toString());
                 }
@@ -102,5 +113,22 @@ public class SettingsRepository {
         } catch (NumberFormatException e) {
             return fallback;
         }
+    }
+
+    private static Set<Long> parseLongSet(String raw) {
+        Set<Long> ids = new HashSet<>();
+        if (raw == null || raw.isBlank()) {
+            return ids;
+        }
+        for (String part : raw.split(",")) {
+            String trimmed = part.trim();
+            if (!trimmed.isEmpty()) {
+                try {
+                    ids.add(Long.parseLong(trimmed));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        return ids;
     }
 }

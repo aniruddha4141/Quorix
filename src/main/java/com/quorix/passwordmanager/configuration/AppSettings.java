@@ -1,6 +1,8 @@
 package com.quorix.passwordmanager.configuration;
 
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Persisted user preferences for appearance, auto-lock, clipboard clearing, and backup metadata.
@@ -16,6 +18,8 @@ public class AppSettings {
     private boolean quickUnlockEnabled = false;
     private String dpapiWrappedDek = "";
     private boolean checkForUpdates = true;
+    private boolean auditSkipAll = false;
+    private Set<Long> auditSkippedIds = new HashSet<>();
 
     public AppSettings() {
     }
@@ -100,5 +104,21 @@ public class AppSettings {
 
     public void setCheckForUpdates(boolean checkForUpdates) {
         this.checkForUpdates = checkForUpdates;
+    }
+
+    public boolean isAuditSkipAll() {
+        return auditSkipAll;
+    }
+
+    public void setAuditSkipAll(boolean auditSkipAll) {
+        this.auditSkipAll = auditSkipAll;
+    }
+
+    public Set<Long> getAuditSkippedIds() {
+        return auditSkippedIds;
+    }
+
+    public void setAuditSkippedIds(Set<Long> auditSkippedIds) {
+        this.auditSkippedIds = auditSkippedIds != null ? new HashSet<>(auditSkippedIds) : new HashSet<>();
     }
 }

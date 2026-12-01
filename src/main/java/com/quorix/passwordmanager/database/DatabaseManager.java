@@ -17,7 +17,7 @@ import java.util.List;
  */
 public class DatabaseManager {
 
-    public static final int CURRENT_SCHEMA_VERSION = 2;
+    public static final int CURRENT_SCHEMA_VERSION = 3;
 
     private final Path databasePath;
     private final String jdbcUrl;
@@ -114,6 +114,17 @@ public class DatabaseManager {
                         updated_at TEXT NOT NULL,
                         last_accessed_at TEXT,
                         FOREIGN KEY (category_id) REFERENCES categories(id) ON UPDATE CASCADE
+                    )
+                    """);
+
+            stmt.execute("""
+                    CREATE TABLE IF NOT EXISTS totp_entries (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        encrypted_issuer TEXT NOT NULL,
+                        encrypted_account TEXT NOT NULL,
+                        encrypted_secret TEXT NOT NULL,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
                     )
                     """);
 

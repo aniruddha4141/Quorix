@@ -2,9 +2,11 @@ package com.quorix.passwordmanager.services;
 
 import com.quorix.passwordmanager.models.Category;
 import com.quorix.passwordmanager.models.Credential;
+import com.quorix.passwordmanager.models.TotpEntry;
 import com.quorix.passwordmanager.models.VaultConfig;
 import com.quorix.passwordmanager.repositories.CategoryRepository;
 import com.quorix.passwordmanager.repositories.CredentialRepository;
+import com.quorix.passwordmanager.repositories.TotpEntryRepository;
 import com.quorix.passwordmanager.repositories.VaultConfigRepository;
 import com.quorix.passwordmanager.security.CryptoException;
 import com.quorix.passwordmanager.security.CryptoService;
@@ -16,8 +18,11 @@ import javax.crypto.SecretKey;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -51,6 +56,7 @@ public class VaultService {
     private final VaultConfigRepository vaultRepo;
     private final CredentialRepository credentialRepo;
     private final CategoryRepository categoryRepo;
+    private TotpEntryRepository totpEntryRepo;
 
     public VaultService(CryptoService crypto, VaultSession session,
                         VaultConfigRepository vaultRepo,
@@ -61,6 +67,10 @@ public class VaultService {
         this.vaultRepo = vaultRepo;
         this.credentialRepo = credentialRepo;
         this.categoryRepo = categoryRepo;
+    }
+
+    public void setTotpEntryRepository(TotpEntryRepository totpEntryRepo) {
+        this.totpEntryRepo = totpEntryRepo;
     }
 
     public boolean isVaultInitialized() {
@@ -231,10 +241,14 @@ public class VaultService {
     }
 
     public List<Credential> searchAndFilter(String query, Long categoryId, SortMode sortMode) {
+        return filterAndSort(listAllCredentials(), query, categoryId, sortMode);
+    }
+
+    public List<Credential> filterAndSort(List<Credential> source, String query, Long categoryId, SortMode sortMode) {
         String normalizedQuery = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
         SortMode effectiveSort = sortMode != null ? sortMode : SortMode.RECENTLY_UPDATED;
 
-        List<Credential> filtered = listAllCredentials().stream()
+        List<Credential> filtered = source.stream()
                 .filter(c -> categoryId == null || c.getCategoryId() == categoryId)
                 .filter(c -> normalizedQuery.isEmpty() || matchesQuery(c, normalizedQuery))
                 .toList();
@@ -326,6 +340,48 @@ public class VaultService {
         credentialRepo.deleteById(id);
     }
 
+    public List<TotpEntry> listTotpEntries() {
+        session.touch();
+        if (totpEntryRepo == null) {
+            return List.of();
+        }
+        return totpEntryRepo.findAll(session.requireKey());
+    }
+
+    public TotpEntry addTotpEntry(String issuer, String accountName, String secretOrUri) {
+        if (issuer == null || issuer.isBlank()) {
+            throw new IllegalArgumentException("Service / issuer name is required.");
+        }
+        String normalizedSecret = TotpService.normalizeForStorage(secretOrUri);
+        session.touch();
+        TotpEntry entry = new TotpEntry();
+        entry.setIssuer(issuer.trim());
+        entry.setAccountName(accountName == null ? "" : accountName.trim());
+        entry.setSecret(normalizedSecret);
+        return totpEntryRepo.insert(entry, session.requireKey());
+    }
+
+    public void updateTotpEntry(long id, String issuer, String accountName, String secretOrUri) {
+        if (issuer == null || issuer.isBlank()) {
+            throw new IllegalArgumentException("Service / issuer name is required.");
+        }
+        String normalizedSecret = TotpService.normalizeForStorage(secretOrUri);
+        session.touch();
+        TotpEntry entry = new TotpEntry();
+        entry.setId(id);
+        entry.setIssuer(issuer.trim());
+        entry.setAccountName(accountName == null ? "" : accountName.trim());
+        entry.setSecret(normalizedSecret);
+        totpEntryRepo.update(entry, session.requireKey());
+    }
+
+    public void deleteTotpEntry(long id) {
+        session.touch();
+        if (totpEntryRepo != null) {
+            totpEntryRepo.deleteById(id);
+        }
+    }
+
     public List<Category> listCategories() {
         return categoryRepo.findAllWithCounts();
     }
@@ -360,6 +416,55 @@ public class VaultService {
         Category fallback = categoryRepo.findByName("Other")
                 .orElseThrow(() -> new IllegalStateException("Fallback 'Other' category missing."));
         categoryRepo.deleteAndReassign(categoryId, fallback.getId());
+    }
+
+    public record AutoCategorizeResult(int scanned, int updated, Map<String, Integer> movedPerCategory) {
+    }
+
+    /**
+     * Automatically sorts credentials into appropriate built-in categories based on website URL and name.
+     *
+     * @param onlyUncategorized when true, only credentials currently in "Other" (or unknown) are reassigned;
+     *                          when false, all credentials are evaluated and moved to their best match.
+     */
+    public AutoCategorizeResult autoCategorizeCredentials(boolean onlyUncategorized) {
+        session.touch();
+        session.requireKey();
+
+        List<Category> categories = listCategories();
+        Map<String, Category> byLowerName = new HashMap<>();
+        for (Category cat : categories) {
+            if (cat.getName() != null) {
+                byLowerName.put(cat.getName().trim().toLowerCase(Locale.ROOT), cat);
+            }
+        }
+        Category otherCat = byLowerName.get("other");
+
+        List<Credential> all = listAllCredentials();
+        Map<Long, Long> updates = new LinkedHashMap<>();
+        Map<String, Integer> movedCounts = new LinkedHashMap<>();
+
+        for (Credential c : all) {
+            boolean isCurrentlyOther = otherCat != null && c.getCategoryId() == otherCat.getId();
+            boolean isUnknown = c.getCategoryName() == null || c.getCategoryName().isBlank();
+            if (onlyUncategorized && !isCurrentlyOther && !isUnknown) {
+                continue;
+            }
+            String predicted = CategoryAutoClassifier.classify(c.getWebsiteName(), c.getWebsiteUrl());
+            Category target = byLowerName.get(predicted.toLowerCase(Locale.ROOT));
+            if (target == null) {
+                continue;
+            }
+            if (target.getId() != c.getCategoryId()) {
+                updates.put(c.getId(), target.getId());
+                movedCounts.merge(target.getName(), 1, Integer::sum);
+            }
+        }
+
+        if (!updates.isEmpty()) {
+            credentialRepo.updateCategoriesBatch(updates);
+        }
+        return new AutoCategorizeResult(all.size(), updates.size(), movedCounts);
     }
 
     private static boolean matchesQuery(Credential c, String q) {

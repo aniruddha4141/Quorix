@@ -156,7 +156,11 @@ public class Credential {
         if (websiteName == null || websiteName.isBlank()) {
             return "QX";
         }
-        String[] words = websiteName.trim().split("\\s+");
+        String trimmed = websiteName.trim();
+        if (trimmed.toLowerCase(java.util.Locale.ROOT).startsWith("www.") && trimmed.length() > 4) {
+            trimmed = trimmed.substring(4);
+        }
+        String[] words = trimmed.split("\\s+");
         if (words.length >= 2) {
             return ("" + Character.toUpperCase(words[0].charAt(0))
                     + Character.toUpperCase(words[1].charAt(0)));

@@ -6,6 +6,7 @@ import com.quorix.passwordmanager.configuration.AppTheme;
 import com.quorix.passwordmanager.controllers.AddEditPasswordController;
 import com.quorix.passwordmanager.controllers.AllPasswordsController;
 import com.quorix.passwordmanager.controllers.AppShellController;
+import com.quorix.passwordmanager.controllers.AuthenticatorController;
 import com.quorix.passwordmanager.controllers.BackupRestoreController;
 import com.quorix.passwordmanager.controllers.CategoriesController;
 import com.quorix.passwordmanager.controllers.DashboardController;
@@ -49,7 +50,10 @@ public class NavigationManager {
         this.primaryStage = primaryStage;
         this.context = context;
         this.rootContainer = new StackPane();
-        this.scene = new Scene(rootContainer, 1440, 900);
+        javafx.geometry.Rectangle2D visualBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
+        double initWidth = Math.min(1440, Math.max(920, visualBounds.getWidth() - 48));
+        double initHeight = Math.min(900, Math.max(620, visualBounds.getHeight() - 48));
+        this.scene = new Scene(rootContainer, initWidth, initHeight);
 
         applyTheme(context.getSettingsService().getSettings().getTheme());
         context.getSettingsService().addListener(this::onSettingsChanged);
@@ -170,6 +174,12 @@ public class NavigationManager {
                 LoadedView<PasswordGeneratorController> view = loadFxml("/views/PasswordGenerator.fxml");
                 view.controller().init(this, context);
                 shellController.setActiveRoute(AppRoute.PASSWORD_GENERATOR, view.root());
+            }
+            case AUTHENTICATOR -> {
+                ensureShell();
+                LoadedView<AuthenticatorController> view = loadFxml("/views/Authenticator.fxml");
+                view.controller().init(this, context);
+                shellController.setActiveRoute(AppRoute.AUTHENTICATOR, view.root());
             }
             case SECURITY_AUDIT -> {
                 ensureShell();

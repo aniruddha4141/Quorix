@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<ScrollPane fitToWidth="true" styleClass="pv-scroll" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.quorix.passwordmanager.controllers.AuthenticatorController">
+    <VBox alignment="TOP_CENTER" style="-fx-padding: 28;">
+        <VBox maxWidth="1120" spacing="22">
+            <!-- Header -->
+            <HBox alignment="CENTER_LEFT" spacing="16">
+                <VBox spacing="4" HBox.hgrow="ALWAYS">
+                    <Label text="2FA Authenticator" styleClass="headline-lg"/>
+                    <Label fx:id="subtitleLabel" text="Live 6-digit TOTP verification codes encrypted locally in your vault."
+                           styleClass="body-md, text-muted" wrapText="true"/>
+                </VBox>
+                <HBox spacing="10" alignment="CENTER_RIGHT">
+                    <Button fx:id="importKeysBtn" text="Import 2FA Keys" minWidth="-Infinity" styleClass="btn-secondary"/>
+                    <Button fx:id="addKeyBtn" text="Add 2FA Key" minWidth="-Infinity" styleClass="btn-primary"/>
+                </HBox>
+            </HBox>
+
+            <!-- Search Bar -->
+            <HBox styleClass="search-box" alignment="CENTER_LEFT" spacing="8" maxWidth="420">
+                <StackPane fx:id="searchIconHolder"/>
+                <TextField fx:id="filterField" promptText="Filter 2FA accounts by service or username..."
+                           styleClass="search-input" HBox.hgrow="ALWAYS"/>
+            </HBox>
+
+            <!-- 2FA Cards Grid -->
+            <GridPane fx:id="cardsGrid" hgap="18" vgap="18">
+                <columnConstraints>
+                    <ColumnConstraints percentWidth="50" hgrow="ALWAYS"/>
+                    <ColumnConstraints percentWidth="50" hgrow="ALWAYS"/>
+                </columnConstraints>
+            </GridPane>
+
+            <!-- Empty State -->
+            <VBox fx:id="emptyStateBox" visible="false" managed="false" styleClass="card-lg" alignment="CENTER" spacing="12"
+                  style="-fx-padding: 44;">
+                <StackPane fx:id="emptyIconHolder"/>
+                <Label text="No 2FA keys added yet" styleClass="title-lg"/>
+                <Label text="Add a manual secret key or import keys from Google Authenticator, Aegis, 2FAS, or otpauth:// URIs."
+                       styleClass="body-md, text-muted" wrapText="true" style="-fx-text-alignment: center;"/>
+                <HBox spacing="10" alignment="CENTER">
+                    <Button fx:id="emptyImportBtn" text="Import 2FA Keys" minWidth="-Infinity" styleClass="btn-secondary"/>
+                    <Button fx:id="emptyAddBtn" text="Add 2FA Key" minWidth="-Infinity" styleClass="btn-primary"/>
+                </HBox>
+            </VBox>
+        </VBox>
+    </VBox>
+</ScrollPane>

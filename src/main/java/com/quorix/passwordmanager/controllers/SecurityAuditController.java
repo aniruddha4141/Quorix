@@ -1,6 +1,7 @@
 package com.quorix.passwordmanager.controllers;
 
 import com.quorix.passwordmanager.configuration.AppContext;
+import com.quorix.passwordmanager.configuration.AppSettings;
 import com.quorix.passwordmanager.models.AuditReport;
 import com.quorix.passwordmanager.models.AuditReport.AuditIssue;
 import com.quorix.passwordmanager.models.AuditReport.IssueType;
@@ -12,6 +13,7 @@ import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -19,7 +21,9 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Local cryptographic security audit view matching security_audit/code.html.
@@ -27,6 +31,8 @@ import java.util.List;
 public class SecurityAuditController {
 
     @FXML private Label subtitleLabel;
+    @FXML private Button skipSelectedBtn;
+    @FXML private Button skipAllBtn;
     @FXML private Button rescanBtn;
     @FXML private StackPane weakIconHolder;
     @FXML private StackPane reusedIconHolder;
@@ -35,11 +41,13 @@ public class SecurityAuditController {
     @FXML private Label reusedCountLabel;
     @FXML private Label dupCountLabel;
     @FXML private Label scorePillLabel;
+    @FXML private Button restoreSkippedBtn;
     @FXML private Label issuesCountLabel;
     @FXML private VBox issuesListBox;
 
     private NavigationManager navigation;
     private AppContext context;
+    private final Set<Long> selectedCredentialIds = new HashSet<>();
 
     public void init(NavigationManager navigation, AppContext context) {
         this.navigation = navigation;
@@ -57,12 +65,35 @@ public class SecurityAuditController {
             navigation.showToast("Security audit scan completed", false);
         });
 
+        skipSelectedBtn.setOnAction(e -> skipSelectedCredentials());
+        skipAllBtn.setOnAction(e -> toggleSkipAll());
+        restoreSkippedBtn.setOnAction(e -> restoreAllSkipped());
+
         runAuditAndRender();
     }
 
     private void runAuditAndRender() {
+        selectedCredentialIds.clear();
+        updateSkipSelectedButton();
+
         List<Credential> all = context.getVaultService().listAllCredentials();
-        AuditReport report = context.getSecurityAuditService().analyze(all);
+        AppSettings settings = context.getSettingsService().getSettings();
+        boolean skipAll = settings.isAuditSkipAll();
+        Set<Long> skippedIds = settings.getAuditSkippedIds();
+
+        AuditReport report = context.getSecurityAuditService().analyze(all, skippedIds, skipAll);
+
+        skipAllBtn.setText(skipAll ? "Restore Audit Alerts" : "Skip All");
+        skipSelectedBtn.setVisible(!skipAll);
+        skipSelectedBtn.setManaged(!skipAll);
+
+        int skippedCount = skippedIds.size();
+        boolean showRestore = !skipAll && skippedCount > 0;
+        restoreSkippedBtn.setVisible(showRestore);
+        restoreSkippedBtn.setManaged(showRestore);
+        if (showRestore) {
+            restoreSkippedBtn.setText("Restore " + skippedCount + " Skipped");
+        }
 
         subtitleLabel.setText("Local cryptographic analysis of your " + report.getTotalCredentials() + " stored credentials.");
         weakCountLabel.setText(Integer.toString(report.getWeakCount()));
@@ -88,11 +119,15 @@ public class SecurityAuditController {
             ok.setAlignment(Pos.CENTER_LEFT);
             ok.setPadding(new Insets(28, 24, 28, 24));
             VBox msgBox = new VBox(3);
-            Label t = new Label("All credentials pass local security checks");
+            Label t = new Label(skipAll
+                    ? "All security audit alerts are skipped"
+                    : "All credentials pass local security checks");
             t.getStyleClass().add("title-md");
-            Label sub = new Label(report.getTotalCredentials() == 0
+            Label sub = new Label(skipAll
+                    ? "Click \"Restore Audit Alerts\" above if you want to re-enable weak, reused, and duplicate alerts."
+                    : (report.getTotalCredentials() == 0
                     ? "Add credentials to begin auditing password strength and reuse."
-                    : "No weak, reused, or duplicate passwords were found in your vault.");
+                    : "No active weak, reused, or duplicate alerts in your vault."));
             sub.getStyleClass().add("body-sm");
             msgBox.getChildren().addAll(t, sub);
             ok.getChildren().addAll(IconFactory.createThemed("verified_user", 24, "-pv-success"), msgBox);
@@ -111,7 +146,21 @@ public class SecurityAuditController {
             }
 
             Credential c = issue.credential();
-            StackPane avatar = UiComponents.createSiteAvatar(c.getInitials(), c.getId(), false);
+            CheckBox selectBox = new CheckBox();
+            selectBox.getStyleClass().add("pv-check");
+            selectBox.setSelected(selectedCredentialIds.contains(c.getId()));
+            selectBox.selectedProperty().addListener((obs, oldV, newV) -> {
+                if (Boolean.TRUE.equals(newV)) {
+                    selectedCredentialIds.add(c.getId());
+                } else {
+                    selectedCredentialIds.remove(c.getId());
+                }
+                updateSkipSelectedButton();
+            });
+
+            StackPane avatar = UiComponents.createSiteAvatar(
+                    c.getInitials(), c.getId(), false,
+                    c.getWebsiteUrl().isBlank() ? c.getWebsiteName() : c.getWebsiteUrl());
 
             VBox info = new VBox(4);
             HBox.setHgrow(info, Priority.ALWAYS);
@@ -138,8 +187,14 @@ public class SecurityAuditController {
                 case REUSED -> "Replace Password";
                 case DUPLICATE -> "Review Entry";
             };
+            Button skipOneBtn = new Button("Skip");
+            skipOneBtn.getStyleClass().add("btn-secondary");
+            skipOneBtn.setMinWidth(Region.USE_PREF_SIZE);
+            skipOneBtn.setOnAction(e -> skipCredentialIds(Set.of(c.getId()), "Skipped audit alert for " + c.getWebsiteName()));
+
             Button fixBtn = new Button(btnText);
             fixBtn.getStyleClass().add("btn-primary");
+            fixBtn.setMinWidth(Region.USE_PREF_SIZE);
             fixBtn.setOnAction(e -> {
                 if (issue.type() == IssueType.DUPLICATE) {
                     navigation.openPasswordDetails(c.getId());
@@ -148,8 +203,57 @@ public class SecurityAuditController {
                 }
             });
 
-            row.getChildren().addAll(avatar, info, fixBtn);
+            row.getChildren().addAll(selectBox, avatar, info, skipOneBtn, fixBtn);
             issuesListBox.getChildren().add(row);
         }
+    }
+
+    private void updateSkipSelectedButton() {
+        int count = selectedCredentialIds.size();
+        skipSelectedBtn.setText("Skip Selected (" + count + ")");
+        skipSelectedBtn.setDisable(count == 0);
+    }
+
+    private void skipSelectedCredentials() {
+        if (selectedCredentialIds.isEmpty()) {
+            return;
+        }
+        int count = selectedCredentialIds.size();
+        skipCredentialIds(new HashSet<>(selectedCredentialIds),
+                "Skipped audit alerts for " + count + " selected password" + (count == 1 ? "" : "s"));
+    }
+
+    private void skipCredentialIds(Set<Long> idsToSkip, String toastMsg) {
+        AppSettings settings = context.getSettingsService().getSettings();
+        Set<Long> updated = new HashSet<>(settings.getAuditSkippedIds());
+        updated.addAll(idsToSkip);
+        settings.setAuditSkippedIds(updated);
+        context.getSettingsService().save(settings);
+        runAuditAndRender();
+        navigation.refreshSidebarStats();
+        navigation.showToast(toastMsg, false);
+    }
+
+    private void toggleSkipAll() {
+        AppSettings settings = context.getSettingsService().getSettings();
+        boolean next = !settings.isAuditSkipAll();
+        settings.setAuditSkipAll(next);
+        if (!next) {
+            settings.setAuditSkippedIds(new HashSet<>());
+        }
+        context.getSettingsService().save(settings);
+        runAuditAndRender();
+        navigation.refreshSidebarStats();
+        navigation.showToast(next ? "All security audit alerts skipped" : "Security audit alerts restored", false);
+    }
+
+    private void restoreAllSkipped() {
+        AppSettings settings = context.getSettingsService().getSettings();
+        settings.setAuditSkipAll(false);
+        settings.setAuditSkippedIds(new HashSet<>());
+        context.getSettingsService().save(settings);
+        runAuditAndRender();
+        navigation.refreshSidebarStats();
+        navigation.showToast("All skipped passwords restored to audit", false);
     }
 }

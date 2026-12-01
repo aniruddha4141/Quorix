@@ -16,7 +16,10 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
+import javafx.scene.control.OverrunStyle;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
@@ -109,7 +112,8 @@ public class PasswordDetailsController {
 
     private void bindCredential() {
         heroAvatarHolder.getChildren().setAll(
-                UiComponents.createSiteAvatar(credential.getInitials(), credential.getId(), true));
+                UiComponents.createSiteAvatar(credential.getInitials(), credential.getId(), true,
+                        credential.getWebsiteUrl().isBlank() ? credential.getWebsiteName() : credential.getWebsiteUrl()));
         siteNameLabel.setText(credential.getWebsiteName());
 
         updateFavoriteIcon();
@@ -124,7 +128,11 @@ public class PasswordDetailsController {
 
         String url = credential.getWebsiteUrl();
         if (url != null && !url.isBlank()) {
-            urlLinkBtn.setText(url);
+            String displayUrl = url.length() > 54 ? url.substring(0, 51) + "..." : url;
+            urlLinkBtn.setText(displayUrl);
+            urlLinkBtn.setMaxWidth(440);
+            urlLinkBtn.setTextOverrun(OverrunStyle.ELLIPSIS);
+            urlLinkBtn.setTooltip(new Tooltip(url));
             urlLinkBtn.setGraphic(IconFactory.createThemed("open_in_new", 14, "-pv-secondary"));
             urlLinkBtn.setGraphicTextGap(6);
             urlLinkBtn.setContentDisplay(ContentDisplay.RIGHT);
@@ -135,6 +143,7 @@ public class PasswordDetailsController {
                 navigation.showToast("URL copied to clipboard", false);
             });
         } else {
+            urlLinkBtn.setTooltip(null);
             urlLinkBtn.setVisible(false);
             urlLinkBtn.setManaged(false);
         }
@@ -155,6 +164,7 @@ public class PasswordDetailsController {
         };
         strengthBadgeBox.getStyleClass().add(badgeClass);
         Label strengthText = new Label(assessment.tier().getLabel());
+        strengthText.setMinWidth(Region.USE_PREF_SIZE);
         strengthText.setStyle("-fx-text-fill: inherit; -fx-font-size: 12px; -fx-font-weight: 600;");
         strengthBadgeBox.getChildren().setAll(
                 IconFactory.createThemed(assessment.isWeak() ? "warning" : "check_circle", 14, iconColor),
@@ -185,19 +195,25 @@ public class PasswordDetailsController {
         totpRow.setVisible(true);
         totpRow.setManaged(true);
 
-        Circle trackCircle = new Circle(17);
+        javafx.scene.layout.Pane ringCanvas = new javafx.scene.layout.Pane();
+        ringCanvas.setMinSize(42, 42);
+        ringCanvas.setPrefSize(42, 42);
+        ringCanvas.setMaxSize(42, 42);
+
+        Circle trackCircle = new Circle(21, 21, 17);
         trackCircle.setFill(Color.TRANSPARENT);
         trackCircle.setStyle("-fx-stroke: -pv-surface-highest; -fx-stroke-width: 3.5;");
 
-        totpProgressArc = new Arc(0, 0, 17, 17, 90, 360);
+        totpProgressArc = new Arc(21, 21, 17, 17, 90, 360);
         totpProgressArc.setType(ArcType.OPEN);
         totpProgressArc.setFill(Color.TRANSPARENT);
         totpProgressArc.setStrokeLineCap(StrokeLineCap.ROUND);
         totpProgressArc.setStyle("-fx-stroke: -pv-primary; -fx-stroke-width: 3.5;");
+        ringCanvas.getChildren().addAll(trackCircle, totpProgressArc);
 
         totpSecondsLabel = new Label("30s");
         totpSecondsLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: -pv-text-muted;");
-        totpRingHost.getChildren().setAll(trackCircle, totpProgressArc, totpSecondsLabel);
+        totpRingHost.getChildren().setAll(ringCanvas, totpSecondsLabel);
 
         copyTotpBtn.setGraphic(IconFactory.createThemed("content_copy", 16, "-pv-text"));
         copyTotpBtn.setGraphicTextGap(8);

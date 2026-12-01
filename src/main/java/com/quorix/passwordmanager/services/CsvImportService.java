@@ -162,13 +162,30 @@ public class CsvImportService {
         if (col.containsKey("httprealm") || col.containsKey("formactionorigin")) {
             return "Firefox CSV";
         }
-        if ((col.containsKey("url") || col.containsKey("origin"))
-                && col.containsKey("username")
+        if (col.containsKey("grouping") && col.containsKey("extra")) {
+            return "LastPass CSV";
+        }
+        if (col.containsKey("otpauth") && col.containsKey("title")) {
+            return col.containsKey("archived") || col.containsKey("tags")
+                    ? "1Password CSV"
+                    : "Apple Passwords CSV";
+        }
+        if (col.containsKey("vault") && col.containsKey("totp")) {
+            return "Proton Pass CSV";
+        }
+        if (col.containsKey("otpsecret") || col.containsKey("username2")) {
+            return "Dashlane CSV";
+        }
+        if (col.containsKey("group") && col.containsKey("title")) {
+            return "KeePassXC CSV";
+        }
+        if ((col.containsKey("url") || col.containsKey("origin") || col.containsKey("website"))
+                && (col.containsKey("username") || col.containsKey("email"))
                 && col.containsKey("password")) {
-            return "Chrome / Edge CSV";
+            return "Google Passwords / Browser CSV";
         }
         throw new IllegalArgumentException(
-                "Unrecognized CSV columns. Supported exports: Chrome, Edge, Firefox, and Bitwarden.");
+                "Unrecognized CSV columns. Supported exports: Google Passwords, Chrome, Edge, Firefox, Bitwarden, 1Password, LastPass, Dashlane, Proton Pass, Apple Passwords, and KeePassXC.");
     }
 
     private static ImportedEntry parseBitwardenRow(List<String> row, Map<String, Integer> col) {
@@ -201,22 +218,40 @@ public class CsvImportService {
             return null;
         }
         String name = deriveSiteName(url);
-        return new ImportedEntry(name, url, username, password, "", "Other", false, "");
+        String autoCategory = CategoryAutoClassifier.classify(name, url);
+        return new ImportedEntry(name, url, username, password, "", autoCategory, false, "");
     }
 
     private static ImportedEntry parseBrowserRow(List<String> row, Map<String, Integer> col) {
-        String url = col.containsKey("url") ? get(row, col, "url") : get(row, col, "origin");
-        String name = col.containsKey("name") ? get(row, col, "name") : get(row, col, "title");
-        String username = get(row, col, "username");
-        String password = get(row, col, "password");
-        String notes = col.containsKey("note") ? get(row, col, "note") : get(row, col, "notes");
+        String url = getFirst(row, col, "url", "origin", "website");
+        String name = getFirst(row, col, "name", "title");
+        String username = getFirst(row, col, "username", "email");
+        String password = getFirst(row, col, "password");
+        String notes = getFirst(row, col, "note", "notes", "extra");
+        String category = getFirst(row, col, "folder", "group", "grouping", "category", "vault", "tags");
+        String totp = getFirst(row, col, "totp", "otpauth", "otpsecret");
+        String favRaw = getFirst(row, col, "favorite", "fav");
+        boolean fav = "1".equals(favRaw) || "true".equalsIgnoreCase(favRaw);
         if (password.isEmpty()) {
             return null;
         }
         if (name.isEmpty()) {
             name = deriveSiteName(url);
         }
-        return new ImportedEntry(name, url, username, password, notes, "Other", false, "");
+        if (category.isEmpty() || "Other".equalsIgnoreCase(category)) {
+            category = CategoryAutoClassifier.classify(name, url);
+        }
+        return new ImportedEntry(name, url, username, password, notes, category, fav, totp);
+    }
+
+    private static String getFirst(List<String> row, Map<String, Integer> col, String... keys) {
+        for (String key : keys) {
+            String val = get(row, col, key);
+            if (!val.isEmpty()) {
+                return val;
+            }
+        }
+        return "";
     }
 
     private static String get(List<String> row, Map<String, Integer> col, String key) {

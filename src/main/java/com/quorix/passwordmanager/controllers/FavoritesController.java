@@ -92,7 +92,9 @@ public class FavoritesController {
         // Header
         HBox header = new HBox(12);
         header.setAlignment(Pos.CENTER_LEFT);
-        StackPane avatar = UiComponents.createSiteAvatar(c.getInitials(), c.getId(), false);
+        StackPane avatar = UiComponents.createSiteAvatar(
+                c.getInitials(), c.getId(), false,
+                c.getWebsiteUrl().isBlank() ? c.getWebsiteName() : c.getWebsiteUrl());
         VBox titles = new VBox(2);
         Label siteLbl = new Label(c.getWebsiteName());
         siteLbl.getStyleClass().add("title-lg");

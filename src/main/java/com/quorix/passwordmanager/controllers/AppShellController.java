@@ -44,6 +44,7 @@ public class AppShellController {
     @FXML private Button navFavorites;
     @FXML private Button navCategories;
     @FXML private Button navGenerator;
+    @FXML private Button navAuthenticator;
     @FXML private Button navSecurityAudit;
     @FXML private Button navSettings;
     @FXML private Button navBackupRestore;
@@ -68,6 +69,7 @@ public class AppShellController {
 
     private Label allPasswordsBadge;
     private Label favoritesBadge;
+    private Label authenticatorBadge;
     private Label auditBadge;
     private PauseTransition toastTimer;
 
@@ -97,6 +99,7 @@ public class AppShellController {
         favoritesBadge = setupNavButton(navFavorites, "star", "Favorites", "0", AppRoute.FAVORITES);
         setupNavButton(navCategories, "folder_open", "Categories", null, AppRoute.CATEGORIES);
         setupNavButton(navGenerator, "password", "Password Generator", null, AppRoute.PASSWORD_GENERATOR);
+        authenticatorBadge = setupNavButton(navAuthenticator, "verified_user", "2FA Authenticator", "0", AppRoute.AUTHENTICATOR);
         auditBadge = setupNavButton(navSecurityAudit, "shield", "Security Audit", "0", AppRoute.SECURITY_AUDIT);
         setupNavButton(navSettings, "settings", "Settings", null, AppRoute.SETTINGS);
         setupNavButton(navBackupRestore, "backup", "Backup & Restore", null, AppRoute.BACKUP_RESTORE);
@@ -164,6 +167,7 @@ public class AppShellController {
         updateNavHighlight(navFavorites, activeRoute == AppRoute.FAVORITES);
         updateNavHighlight(navCategories, activeRoute == AppRoute.CATEGORIES);
         updateNavHighlight(navGenerator, activeRoute == AppRoute.PASSWORD_GENERATOR);
+        updateNavHighlight(navAuthenticator, activeRoute == AppRoute.AUTHENTICATOR);
         updateNavHighlight(navSecurityAudit, activeRoute == AppRoute.SECURITY_AUDIT);
         updateNavHighlight(navSettings, activeRoute == AppRoute.SETTINGS);
         updateNavHighlight(navBackupRestore, activeRoute == AppRoute.BACKUP_RESTORE);
@@ -201,10 +205,20 @@ public class AppShellController {
         }
         List<Credential> all = context.getVaultService().listAllCredentials();
         long favCount = all.stream().filter(Credential::isFavorite).count();
-        AuditReport report = context.getSecurityAuditService().analyze(all);
+        AppSettings settings = context.getSettingsService().getSettings();
+        AuditReport report = context.getSecurityAuditService().analyze(
+                all, settings.getAuditSkippedIds(), settings.isAuditSkipAll());
 
         allPasswordsBadge.setText(Integer.toString(all.size()));
         favoritesBadge.setText(Long.toString(favCount));
+        if (authenticatorBadge != null) {
+            long linkedTotp = all.stream().filter(Credential::hasTotp).count();
+            int standaloneTotp = context.getVaultService().listTotpEntries().size();
+            long total2fa = linkedTotp + standaloneTotp;
+            authenticatorBadge.setText(Long.toString(total2fa));
+            authenticatorBadge.setVisible(total2fa > 0);
+            authenticatorBadge.setManaged(total2fa > 0);
+        }
         int issueCount = report.getTotalIssueCount();
         auditBadge.setText(Integer.toString(issueCount));
         auditBadge.setVisible(issueCount > 0);
@@ -220,7 +234,7 @@ public class AppShellController {
         String lockDesc = lockMins > 0 ? "Auto-lock " + lockMins + "m" : "Auto-lock Off";
         autoLockFooterLabel.setText("AES-256-GCM · " + lockDesc);
         vaultSubtitleLabel.setText(settings.getTheme() == com.quorix.passwordmanager.configuration.AppTheme.QUORIX_DARK
-                ? "Vault v2.5"
+                ? "Vault v2.5.1"
                 : settings.getTheme().getDisplayName());
     }
 
@@ -292,8 +306,9 @@ public class AppShellController {
 
     private void openNotificationsModal() {
         List<Credential> all = context.getVaultService().listAllCredentials();
-        AuditReport report = context.getSecurityAuditService().analyze(all);
         AppSettings settings = context.getSettingsService().getSettings();
+        AuditReport report = context.getSecurityAuditService().analyze(
+                all, settings.getAuditSkippedIds(), settings.isAuditSkipAll());
 
         VBox card = new VBox(16);
         card.getStyleClass().add("modal-card");

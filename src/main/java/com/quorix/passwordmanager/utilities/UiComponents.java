@@ -1,16 +1,19 @@
 package com.quorix.passwordmanager.utilities;
 
 import com.quorix.passwordmanager.security.PasswordStrengthAnalyzer;
+import com.quorix.passwordmanager.services.FaviconService;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.Rectangle;
 
 import java.util.List;
 
@@ -27,6 +30,10 @@ public final class UiComponents {
     }
 
     public static StackPane createSiteAvatar(String initials, long seed, boolean large) {
+        return createSiteAvatar(initials, seed, large, null);
+    }
+
+    public static StackPane createSiteAvatar(String initials, long seed, boolean large, String websiteUrlOrIssuer) {
         StackPane box = new StackPane();
         box.getStyleClass().add(large ? "site-avatar-lg" : "site-avatar");
         Label lbl = new Label(initials);
@@ -34,6 +41,22 @@ public final class UiComponents {
         String accent = AVATAR_ACCENTS[(int) (Math.abs(seed) % AVATAR_ACCENTS.length)];
         lbl.setStyle("-fx-text-fill: " + accent + ";");
         box.getChildren().add(lbl);
+
+        if (websiteUrlOrIssuer != null && !websiteUrlOrIssuer.isBlank()) {
+            double logoSize = large ? 36 : 24;
+            FaviconService.loadLogoAsync(websiteUrlOrIssuer, img -> {
+                ImageView iv = new ImageView(img);
+                iv.setFitWidth(logoSize);
+                iv.setFitHeight(logoSize);
+                iv.setPreserveRatio(true);
+                iv.setSmooth(true);
+                Rectangle clip = new Rectangle(logoSize, logoSize);
+                clip.setArcWidth(large ? 10 : 6);
+                clip.setArcHeight(large ? 10 : 6);
+                iv.setClip(clip);
+                box.getChildren().setAll(iv);
+            });
+        }
         return box;
     }
 
@@ -124,5 +147,58 @@ public final class UiComponents {
         Region r = new Region();
         HBox.setHgrow(r, Priority.ALWAYS);
         return r;
+    }
+
+    /**
+     * Opens a shared modal allowing the user to auto-sort credentials into built-in categories.
+     */
+    public static void openAutoSortModal(com.quorix.passwordmanager.navigation.NavigationManager navigation,
+                                         com.quorix.passwordmanager.configuration.AppContext context,
+                                         Runnable onSorted) {
+        VBox modal = new VBox(16);
+        modal.getStyleClass().add("modal-card");
+        modal.setMaxWidth(460);
+
+        HBox header = new HBox(10);
+        header.setAlignment(Pos.CENTER_LEFT);
+        Label title = new Label("Auto-Sort Passwords");
+        title.getStyleClass().add("title-lg");
+        header.getChildren().addAll(IconFactory.createThemed("autorenew", 22, "-pv-primary"), title);
+
+        Label body = new Label("Automatically organize your saved passwords into Work, Banking, Email, Social Media, Shopping, and Entertainment using their website URL and name (100% offline).");
+        body.getStyleClass().addAll("body-md", "text-muted");
+        body.setWrapText(true);
+
+        javafx.scene.control.CheckBox onlyOtherCheck = new javafx.scene.control.CheckBox("Only sort passwords currently in \"Other\" (keep manual folders)");
+        onlyOtherCheck.setSelected(true);
+        onlyOtherCheck.getStyleClass().add("pv-check");
+
+        HBox footer = new HBox(10);
+        footer.setAlignment(Pos.CENTER_RIGHT);
+        Button cancelBtn = new Button("Cancel");
+        cancelBtn.getStyleClass().add("btn-secondary");
+        cancelBtn.setOnAction(e -> navigation.closeModal());
+
+        Button runBtn = new Button("Auto-Sort Now");
+        runBtn.getStyleClass().add("btn-primary");
+        runBtn.setOnAction(e -> {
+            var res = context.getVaultService().autoCategorizeCredentials(onlyOtherCheck.isSelected());
+            navigation.closeModal();
+            navigation.refreshSidebarStats();
+            if (onSorted != null) {
+                onSorted.run();
+            }
+            if (res.updated() == 0) {
+                navigation.showToast("All matching passwords are already in their best categories", false);
+            } else {
+                navigation.showToast("Auto-sorted " + res.updated() + " password"
+                        + (res.updated() == 1 ? "" : "s") + " across "
+                        + res.movedPerCategory().size() + " categories", false);
+            }
+        });
+
+        footer.getChildren().addAll(cancelBtn, runBtn);
+        modal.getChildren().addAll(header, body, onlyOtherCheck, footer);
+        navigation.showModal(modal);
     }
 }

@@ -32,9 +32,11 @@ public class QuorixApplication extends Application {
 
         primaryStage.setTitle("Quorix – Password Manager");
         loadWindowIcon(primaryStage);
-        primaryStage.setMinWidth(1080);
-        primaryStage.setMinHeight(720);
+        javafx.geometry.Rectangle2D visualBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
+        primaryStage.setMinWidth(Math.min(1080, Math.max(820, visualBounds.getWidth() * 0.80)));
+        primaryStage.setMinHeight(Math.min(720, Math.max(580, visualBounds.getHeight() * 0.80)));
         primaryStage.setScene(navigationManager.getScene());
+        primaryStage.centerOnScreen();
 
         // Lock on minimize preference
         primaryStage.iconifiedProperty().addListener((obs, wasMin, isMin) -> {

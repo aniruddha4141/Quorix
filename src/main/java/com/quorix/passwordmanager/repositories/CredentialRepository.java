@@ -114,6 +114,34 @@ public class CredentialRepository {
         }
     }
 
+    public void updateCategoriesBatch(java.util.Map<Long, Long> credentialToCategoryId) {
+        if (credentialToCategoryId == null || credentialToCategoryId.isEmpty()) {
+            return;
+        }
+        String sql = "UPDATE credentials SET category_id = ?, updated_at = ? WHERE id = ?";
+        String now = Instant.now().toString();
+        try (Connection conn = db.openConnection()) {
+            conn.setAutoCommit(false);
+            try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+                for (var entry : credentialToCategoryId.entrySet()) {
+                    stmt.setLong(1, entry.getValue());
+                    stmt.setString(2, now);
+                    stmt.setLong(3, entry.getKey());
+                    stmt.addBatch();
+                }
+                stmt.executeBatch();
+                conn.commit();
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to batch-update credential categories.", e);
+        }
+    }
+
     public void setFavorite(long id, boolean favorite) {
         String sql = "UPDATE credentials SET is_favorite = ?, updated_at = ? WHERE id = ?";
         try (Connection conn = db.openConnection();

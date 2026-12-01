@@ -4,6 +4,7 @@ import com.quorix.passwordmanager.database.DatabaseManager;
 import com.quorix.passwordmanager.repositories.CategoryRepository;
 import com.quorix.passwordmanager.repositories.CredentialRepository;
 import com.quorix.passwordmanager.repositories.SettingsRepository;
+import com.quorix.passwordmanager.repositories.TotpEntryRepository;
 import com.quorix.passwordmanager.repositories.VaultConfigRepository;
 import com.quorix.passwordmanager.security.CryptoService;
 import com.quorix.passwordmanager.security.PasswordGeneratorService;
@@ -14,6 +15,7 @@ import com.quorix.passwordmanager.services.ClipboardService;
 import com.quorix.passwordmanager.services.CsvImportService;
 import com.quorix.passwordmanager.services.SecurityAuditService;
 import com.quorix.passwordmanager.services.SettingsService;
+import com.quorix.passwordmanager.services.TotpImportService;
 import com.quorix.passwordmanager.services.UpdateCheckService;
 import com.quorix.passwordmanager.services.VaultService;
 
@@ -37,6 +39,7 @@ public class AppContext {
     private final PasswordGeneratorService passwordGeneratorService;
     private final BackupService backupService;
     private final CsvImportService csvImportService;
+    private final TotpImportService totpImportService;
     private final ClipboardService clipboardService;
     private final WindowsHelloService windowsHelloService;
     private final UpdateCheckService updateCheckService;
@@ -70,12 +73,14 @@ public class AppContext {
         this.settingsService = new SettingsService(settingsRepository);
         this.vaultService = new VaultService(
                 cryptoService, vaultSession, vaultConfigRepository, credentialRepository, categoryRepository);
+        this.vaultService.setTotpEntryRepository(new TotpEntryRepository(databaseManager, cryptoService));
         this.securityAuditService = new SecurityAuditService();
         this.passwordGeneratorService = new PasswordGeneratorService();
         this.backupService = new BackupService(
                 databaseManager, cryptoService, vaultSession, vaultService,
                 categoryRepository, credentialRepository, settingsService);
         this.csvImportService = new CsvImportService(vaultService);
+        this.totpImportService = new TotpImportService(vaultService);
         this.clipboardService = new ClipboardService();
         this.windowsHelloService = new WindowsHelloService();
         this.updateCheckService = new UpdateCheckService();
@@ -115,6 +120,10 @@ public class AppContext {
 
     public CsvImportService getCsvImportService() {
         return csvImportService;
+    }
+
+    public TotpImportService getTotpImportService() {
+        return totpImportService;
     }
 
     public ClipboardService getClipboardService() {

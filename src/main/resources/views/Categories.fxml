@@ -14,6 +14,7 @@
                 <Label text="Categories" styleClass="headline-lg"/>
                 <Label fx:id="subtitleLabel" text="Organize your credentials across predefined or custom folders." styleClass="body-md, text-muted"/>
             </VBox>
+            <Button fx:id="autoSortBtn" text="Auto-Sort Passwords" styleClass="btn-secondary"/>
             <Button fx:id="newCategoryBtn" text="New Category" styleClass="btn-primary"/>
         </HBox>
 
