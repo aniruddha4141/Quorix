@@ -103,6 +103,7 @@ public class WelcomeSetupController {
 
         masterPwField.textProperty().bindBidirectional(masterPwVisibleField.textProperty());
         confirmPwField.textProperty().bindBidirectional(confirmPwVisibleField.textProperty());
+        bindInputGroupFocus(masterPwField, masterPwVisibleField, confirmPwField, confirmPwVisibleField);
 
         masterPwField.textProperty().addListener((obs, oldV, newV) -> updateStrengthMeter(newV));
 
@@ -127,7 +128,10 @@ public class WelcomeSetupController {
         if (creatingAdditionalProfile) {
             unlockLinkBtn.setText("Back to existing vaults");
         }
-        unlockLinkBtn.setOnAction(e -> navigation.showUnlockVault());
+        unlockLinkBtn.setOnAction(e -> {
+            navigation.applyTheme(context.getSettingsService().getSettings().getTheme());
+            navigation.showUnlockVault();
+        });
 
         backBtn.setOnAction(e -> handleBack());
         primaryBtn.setOnAction(e -> handleNextOrCreate());
@@ -222,7 +226,7 @@ public class WelcomeSetupController {
             AppContext targetContext = context;
 
             if (creatingAdditionalProfile && profileManager != null) {
-                VaultProfile newProfile = profileManager.createNewProfile(ownerName);
+                VaultProfile newProfile = profileManager.prepareNewProfile(ownerName);
                 targetContext = new AppContext(java.nio.file.Path.of(newProfile.getDbPath()), profileManager);
             }
 
@@ -234,7 +238,7 @@ public class WelcomeSetupController {
             targetContext.getSettingsService().save(settings);
 
             targetContext.getVaultService().createVault(ownerName, passwordChars, hintField.getText());
-            if (!creatingAdditionalProfile && profileManager != null) {
+            if (profileManager != null) {
                 profileManager.registerOrUpdateProfile(ownerName, targetContext.getDatabaseManager().getDatabasePath());
             }
             if (targetContext != context) {
@@ -309,6 +313,20 @@ public class WelcomeSetupController {
     private void hideError() {
         errorBanner.setVisible(false);
         errorBanner.setManaged(false);
+    }
+
+    private static void bindInputGroupFocus(javafx.scene.control.TextInputControl... fields) {
+        for (javafx.scene.control.TextInputControl field : fields) {
+            field.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
+                javafx.scene.Parent group = field.getParent() != null ? field.getParent().getParent() : null;
+                if (group != null) {
+                    group.getStyleClass().remove("input-group-focused");
+                    if (Boolean.TRUE.equals(isFocused)) {
+                        group.getStyleClass().add("input-group-focused");
+                    }
+                }
+            });
+        }
     }
 
     private static int parseMinutes(String val) {

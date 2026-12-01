@@ -40,14 +40,24 @@ public class DatabaseManager {
         Connection conn = DriverManager.getConnection(jdbcUrl);
         try (Statement stmt = conn.createStatement()) {
             stmt.execute("PRAGMA foreign_keys = ON;");
-            stmt.execute("PRAGMA journal_mode = WAL;");
+            stmt.execute("PRAGMA busy_timeout = 5000;");
             stmt.execute("PRAGMA synchronous = NORMAL;");
+        } catch (SQLException e) {
+            try {
+                conn.close();
+            } catch (SQLException closeEx) {
+                e.addSuppressed(closeEx);
+            }
+            throw e;
         }
         return conn;
     }
 
     public void initialize() {
         try (Connection conn = openConnection()) {
+            try (Statement stmt = conn.createStatement()) {
+                stmt.execute("PRAGMA journal_mode = WAL;");
+            }
             conn.setAutoCommit(false);
             try {
                 createSchema(conn);

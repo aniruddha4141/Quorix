@@ -114,8 +114,7 @@ public class TotpImportService {
         if (text.startsWith("{") || text.startsWith("[")) {
             return parseJson(text);
         }
-        if (text.toLowerCase(Locale.ROOT).contains("otpauth-migration://")
-                || text.toLowerCase(Locale.ROOT).contains("otpauth://")) {
+        if (hasOtpAuthUriLine(text)) {
             return parseUriLines(text);
         }
         if (text.contains(",") && text.contains("\n")) {
@@ -126,21 +125,45 @@ public class TotpImportService {
         return new TotpImportPreview("Manual Base32 Key", List.of(new ParsedTotpKey("2FA Account", "", normalized)));
     }
 
+    private static boolean hasOtpAuthUriLine(String text) {
+        for (String line : text.split("\\R+")) {
+            String lower = line.trim().toLowerCase(Locale.ROOT);
+            if (lower.startsWith("otpauth-migration://") || lower.startsWith("otpauth://")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public int importKeys(TotpImportPreview preview) {
         List<TotpEntry> existing = vaultService.listTotpEntries();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (TotpEntry e : existing) {
+            seen.add(dedupKey(e.getIssuer(), e.getAccountName(), e.getSecret()));
+        }
         int imported = 0;
         for (ParsedTotpKey key : preview.keys()) {
-            boolean dup = existing.stream().anyMatch(e ->
-                    safeEq(e.getIssuer(), key.issuer())
-                            && safeEq(e.getAccountName(), key.accountName())
-                            && safeEq(e.getSecret(), key.secretOrUri()));
-            if (dup) {
+            String dk = dedupKey(key.issuer(), key.accountName(), key.secretOrUri());
+            if (!seen.add(dk)) {
                 continue;
             }
             vaultService.addTotpEntry(key.issuer(), key.accountName(), key.secretOrUri());
             imported++;
         }
         return imported;
+    }
+
+    private static String dedupKey(String issuer, String accountName, String secretOrUri) {
+        String normIssuer = issuer == null ? "" : issuer.trim().toLowerCase(Locale.ROOT);
+        String normAccount = accountName == null ? "" : accountName.trim().toLowerCase(Locale.ROOT);
+        String normSecret;
+        try {
+            byte[] keyBytes = TotpService.parse(secretOrUri).keyBytes();
+            normSecret = Base64.getEncoder().encodeToString(keyBytes);
+        } catch (RuntimeException ex) {
+            normSecret = secretOrUri == null ? "" : secretOrUri.trim().toUpperCase(Locale.ROOT);
+        }
+        return normIssuer + "\0" + normAccount + "\0" + normSecret;
     }
 
     private TotpImportPreview parseUriLines(String text) {
@@ -170,7 +193,7 @@ public class TotpImportService {
         URI uri = URI.create(uriStr);
         String rawPath = uri.getRawPath();
         String label = (rawPath != null && rawPath.startsWith("/")) ? rawPath.substring(1) : (rawPath != null ? rawPath : "");
-        label = URLDecoder.decode(label, StandardCharsets.UTF_8);
+        label = URLDecoder.decode(label.replace("+", "%2B"), StandardCharsets.UTF_8);
 
         String issuerFromLabel = "";
         String account = label;
@@ -217,6 +240,9 @@ public class TotpImportService {
                     int digits = info.path("digits").asInt(6);
                     int period = info.path("period").asInt(30);
                     String uri = buildOtpAuthUri(issuer.isBlank() ? name : issuer, name, secret, algo, digits, period);
+                    if (!TotpService.isValid(uri)) {
+                        continue;
+                    }
                     keys.add(new ParsedTotpKey(issuer.isBlank() ? name : issuer, name, uri));
                 }
                 if (!keys.isEmpty()) {
@@ -242,6 +268,9 @@ public class TotpImportService {
                     int digits = otp.path("digits").asInt(6);
                     int period = otp.path("period").asInt(30);
                     String uri = buildOtpAuthUri(issuer.isBlank() ? "2FA Account" : issuer, account, secret, algo, digits, period);
+                    if (!TotpService.isValid(uri)) {
+                        continue;
+                    }
                     keys.add(new ParsedTotpKey(issuer.isBlank() ? "2FA Account" : issuer, account, uri));
                 }
                 if (!keys.isEmpty()) {
@@ -325,7 +354,8 @@ public class TotpImportService {
         if (dataB64 == null || dataB64.isBlank()) {
             throw new IllegalArgumentException("Google Authenticator migration URI is missing 'data' parameter.");
         }
-        byte[] payload = Base64.getDecoder().decode(dataB64.replace(' ', '+'));
+        String normalizedB64 = dataB64.trim().replace(' ', '+').replace('-', '+').replace('_', '/');
+        byte[] payload = Base64.getDecoder().decode(normalizedB64);
         List<ParsedTotpKey> results = new ArrayList<>();
 
         int pos = 0;
@@ -335,11 +365,12 @@ public class TotpImportService {
             int fieldNum = (int) (tag >>> 3);
             int wireType = (int) (tag & 0x07);
             if (fieldNum == 1 && wireType == 2) {
-                int len = (int) readVarint(payload, pos);
+                long rawLen = readVarint(payload, pos);
                 pos += varintSize(payload, pos);
-                if (pos + len > payload.length) {
+                if (rawLen < 0 || rawLen > payload.length - pos) {
                     throw new IllegalArgumentException("Truncated Google Authenticator payload.");
                 }
+                int len = (int) rawLen;
                 ParsedTotpKey entry = parseGoogleOtpParams(payload, pos, pos + len);
                 if (entry != null) {
                     results.add(entry);
@@ -368,37 +399,45 @@ public class TotpImportService {
             int wireType = (int) (tag & 0x07);
             switch (fieldNum) {
                 case 1 -> {
-                    int len = (int) readVarint(buf, pos);
+                    int len = readLengthDelimitedSize(buf, pos, end, wireType, fieldNum);
                     pos += varintSize(buf, pos);
                     secretBytes = new byte[len];
                     System.arraycopy(buf, pos, secretBytes, 0, len);
                     pos += len;
                 }
                 case 2 -> {
-                    int len = (int) readVarint(buf, pos);
+                    int len = readLengthDelimitedSize(buf, pos, end, wireType, fieldNum);
                     pos += varintSize(buf, pos);
                     name = new String(buf, pos, len, StandardCharsets.UTF_8);
                     pos += len;
                 }
                 case 3 -> {
-                    int len = (int) readVarint(buf, pos);
+                    int len = readLengthDelimitedSize(buf, pos, end, wireType, fieldNum);
                     pos += varintSize(buf, pos);
                     issuer = new String(buf, pos, len, StandardCharsets.UTF_8);
                     pos += len;
                 }
                 case 4 -> {
+                    requireWireType(wireType, 0, fieldNum);
                     algCode = (int) readVarint(buf, pos);
                     pos += varintSize(buf, pos);
                 }
                 case 5 -> {
+                    requireWireType(wireType, 0, fieldNum);
                     digitsCode = (int) readVarint(buf, pos);
                     pos += varintSize(buf, pos);
                 }
                 case 6 -> {
+                    requireWireType(wireType, 0, fieldNum);
                     typeCode = (int) readVarint(buf, pos);
                     pos += varintSize(buf, pos);
                 }
-                default -> pos = skipField(buf, pos, wireType);
+                default -> {
+                    pos = skipField(buf, pos, wireType);
+                    if (pos > end) {
+                        throw new IllegalArgumentException("Truncated Google Authenticator OTP entry.");
+                    }
+                }
             }
         }
 
@@ -458,6 +497,22 @@ public class TotpImportService {
         throw new IllegalArgumentException("Malformed protobuf varint.");
     }
 
+    private static void requireWireType(int actual, int expected, int fieldNum) {
+        if (actual != expected) {
+            throw new IllegalArgumentException("Invalid protobuf wire type " + actual + " for field " + fieldNum);
+        }
+    }
+
+    private static int readLengthDelimitedSize(byte[] buf, int pos, int end, int wireType, int fieldNum) {
+        requireWireType(wireType, 2, fieldNum);
+        long rawLen = readVarint(buf, pos);
+        int vsize = varintSize(buf, pos);
+        if (rawLen < 0 || rawLen > end - (pos + vsize)) {
+            throw new IllegalArgumentException("Truncated or invalid protobuf field length for field " + fieldNum);
+        }
+        return (int) rawLen;
+    }
+
     private static int varintSize(byte[] buf, int pos) {
         int count = 0;
         while (pos + count < buf.length) {
@@ -466,18 +521,32 @@ public class TotpImportService {
             }
             count++;
         }
-        return count;
+        throw new IllegalArgumentException("Malformed protobuf varint.");
     }
 
     private static int skipField(byte[] buf, int pos, int wireType) {
         return switch (wireType) {
             case 0 -> pos + varintSize(buf, pos);
-            case 1 -> pos + 8;
-            case 2 -> {
-                int len = (int) readVarint(buf, pos);
-                yield pos + varintSize(buf, pos) + len;
+            case 1 -> {
+                if (pos + 8 > buf.length) {
+                    throw new IllegalArgumentException("Truncated protobuf 64-bit field.");
+                }
+                yield pos + 8;
             }
-            case 5 -> pos + 4;
+            case 2 -> {
+                long rawLen = readVarint(buf, pos);
+                int vsize = varintSize(buf, pos);
+                if (rawLen < 0 || rawLen > buf.length - (pos + vsize)) {
+                    throw new IllegalArgumentException("Truncated or invalid protobuf length-delimited field.");
+                }
+                yield pos + vsize + (int) rawLen;
+            }
+            case 5 -> {
+                if (pos + 4 > buf.length) {
+                    throw new IllegalArgumentException("Truncated protobuf 32-bit field.");
+                }
+                yield pos + 4;
+            }
             default -> throw new IllegalArgumentException("Unsupported protobuf wire type: " + wireType);
         };
     }

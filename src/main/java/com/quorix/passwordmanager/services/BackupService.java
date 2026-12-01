@@ -8,10 +8,13 @@ import com.quorix.passwordmanager.database.DatabaseManager;
 import com.quorix.passwordmanager.models.BackupPayload;
 import com.quorix.passwordmanager.models.BackupPayload.BackupCategory;
 import com.quorix.passwordmanager.models.BackupPayload.BackupCredential;
+import com.quorix.passwordmanager.models.BackupPayload.BackupTotpEntry;
 import com.quorix.passwordmanager.models.Category;
 import com.quorix.passwordmanager.models.Credential;
+import com.quorix.passwordmanager.models.TotpEntry;
 import com.quorix.passwordmanager.repositories.CategoryRepository;
 import com.quorix.passwordmanager.repositories.CredentialRepository;
+import com.quorix.passwordmanager.repositories.TotpEntryRepository;
 import com.quorix.passwordmanager.security.CryptoException;
 import com.quorix.passwordmanager.security.CryptoService;
 import com.quorix.passwordmanager.security.VaultSession;
@@ -44,6 +47,7 @@ public class BackupService {
 
     public static final String ENVELOPE_FORMAT = "QUORIX_VAULT_BACKUP";
     public static final int ENVELOPE_VERSION = 1;
+    private static final int MAX_KDF_ITERATIONS = 5_000_000;
     private static final String BACKUP_AAD = "quorix:backup:v1";
 
     public static class BackupEnvelope {
@@ -145,6 +149,7 @@ public class BackupService {
 
         List<Category> categories = categoryRepo.findAllWithCounts();
         List<Credential> credentials = credentialRepo.findAll(session.requireKey());
+        List<TotpEntry> totpEntries = new TotpEntryRepository(db, crypto).findAll(session.requireKey());
 
         BackupPayload payload = new BackupPayload();
         payload.setFormatVersion(BackupPayload.CURRENT_BACKUP_VERSION);
@@ -167,6 +172,15 @@ public class BackupService {
             bc.setUpdatedAt(c.getUpdatedAt());
             bc.setLastAccessedAt(c.getLastAccessedAt());
             return bc;
+        }).toList());
+        payload.setTotpEntries(totpEntries.stream().map(t -> {
+            BackupTotpEntry bt = new BackupTotpEntry();
+            bt.setIssuer(t.getIssuer());
+            bt.setAccountName(t.getAccountName());
+            bt.setSecret(t.getSecret());
+            bt.setCreatedAt(t.getCreatedAt());
+            bt.setUpdatedAt(t.getUpdatedAt());
+            return bt;
         }).toList());
 
         byte[] salt = crypto.generateSalt();
@@ -224,8 +238,19 @@ public class BackupService {
         if (envelope.getKdfSalt() == null || envelope.getEncryptedPayload() == null) {
             throw new IllegalArgumentException("Backup archive is missing cryptographic metadata.");
         }
+        if (!CryptoService.KDF_ALGORITHM.equals(envelope.getKdfAlgorithm())) {
+            throw new IllegalArgumentException("Unsupported KDF algorithm: " + envelope.getKdfAlgorithm());
+        }
+        if (envelope.getKdfIterations() < 10_000 || envelope.getKdfIterations() > MAX_KDF_ITERATIONS) {
+            throw new IllegalArgumentException("Unsupported PBKDF2 iteration count: " + envelope.getKdfIterations());
+        }
 
-        byte[] salt = Base64.getDecoder().decode(envelope.getKdfSalt());
+        byte[] salt;
+        try {
+            salt = Base64.getDecoder().decode(envelope.getKdfSalt());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Backup archive contains malformed KDF salt.", e);
+        }
         SecretKey backupKey = crypto.deriveKey(backupPassword, salt, envelope.getKdfIterations());
         try {
             String json = crypto.decrypt(envelope.getEncryptedPayload(), backupKey, BACKUP_AAD);
@@ -238,6 +263,9 @@ public class BackupService {
             }
             if (payload.getCategories() == null) {
                 payload.setCategories(List.of());
+            }
+            if (payload.getTotpEntries() == null) {
+                payload.setTotpEntries(List.of());
             }
             return payload;
         } catch (CryptoException e) {
@@ -265,28 +293,43 @@ public class BackupService {
                     try (PreparedStatement del = conn.prepareStatement("DELETE FROM credentials")) {
                         del.executeUpdate();
                     }
+                    try (PreparedStatement delTotp = conn.prepareStatement("DELETE FROM totp_entries")) {
+                        delTotp.executeUpdate();
+                    }
                 }
 
                 // Load existing categories map
                 Map<String, Long> categoryMap = loadCategoryMap(conn);
-                for (BackupCategory bc : payload.getCategories()) {
-                    if (bc.getName() == null || bc.getName().isBlank()) {
-                        continue;
-                    }
-                    String key = bc.getName().trim().toLowerCase(Locale.ROOT);
-                    if (!categoryMap.containsKey(key)) {
-                        long newCatId = insertCategory(conn, bc);
-                        categoryMap.put(key, newCatId);
+                if (payload.getCategories() != null) {
+                    for (BackupCategory bc : payload.getCategories()) {
+                        if (bc.getName() == null || bc.getName().isBlank()) {
+                            continue;
+                        }
+                        String key = bc.getName().trim().toLowerCase(Locale.ROOT);
+                        if (!categoryMap.containsKey(key)) {
+                            long newCatId = insertCategory(conn, bc);
+                            categoryMap.put(key, newCatId);
+                        }
                     }
                 }
 
-                long fallbackCatId = categoryMap.getOrDefault("other",
-                        categoryMap.values().stream().findFirst().orElse(1L));
+                long fallbackCatId;
+                if (categoryMap.containsKey("other")) {
+                    fallbackCatId = categoryMap.get("other");
+                } else if (!categoryMap.isEmpty()) {
+                    fallbackCatId = categoryMap.values().iterator().next();
+                } else {
+                    fallbackCatId = insertCategory(conn, new BackupCategory("Other", "General credentials", "folder", true));
+                    categoryMap.put("other", fallbackCatId);
+                }
 
-                // Track existing credentials when merging to avoid duplicate inserts
-                List<Credential> existing = (mode == RestoreMode.MERGE)
-                        ? credentialRepo.findAll(dek)
-                        : List.of();
+                // Track existing and newly restored credentials when merging to avoid duplicate inserts
+                java.util.Set<String> seenCredentials = new java.util.HashSet<>();
+                if (mode == RestoreMode.MERGE) {
+                    for (Credential c : credentialRepo.findAll(dek)) {
+                        seenCredentials.add(credentialDedupKey(c.getWebsiteName(), c.getUsername(), c.getPassword()));
+                    }
+                }
 
                 int restoredCount = 0;
                 String insertSql = """
@@ -297,9 +340,11 @@ public class BackupService {
                         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """;
 
+                List<BackupCredential> backupCredentials = payload.getCredentials() != null ? payload.getCredentials() : List.of();
                 try (PreparedStatement insert = conn.prepareStatement(insertSql)) {
-                    for (BackupCredential bc : payload.getCredentials()) {
-                        if (mode == RestoreMode.MERGE && containsDuplicate(existing, bc)) {
+                    for (BackupCredential bc : backupCredentials) {
+                        String credKey = credentialDedupKey(bc.getWebsiteName(), bc.getUsername(), bc.getPassword());
+                        if (mode == RestoreMode.MERGE && !seenCredentials.add(credKey)) {
                             continue;
                         }
                         long catId = fallbackCatId;
@@ -330,10 +375,48 @@ public class BackupService {
                     insert.executeBatch();
                 }
 
+                List<BackupTotpEntry> backupTotps = payload.getTotpEntries() != null ? payload.getTotpEntries() : List.of();
+                if (!backupTotps.isEmpty()) {
+                    java.util.Set<String> seenTotps = new java.util.HashSet<>();
+                    if (mode == RestoreMode.MERGE) {
+                        for (TotpEntry t : new TotpEntryRepository(db, crypto).findAll(dek)) {
+                            seenTotps.add(totpDedupKey(t.getIssuer(), t.getAccountName(), t.getSecret()));
+                        }
+                    }
+                    String insertTotpSql = """
+                            INSERT INTO totp_entries (
+                                encrypted_issuer, encrypted_account, encrypted_secret, created_at, updated_at
+                            ) VALUES (?, ?, ?, ?, ?)
+                            """;
+                    try (PreparedStatement insertTotp = conn.prepareStatement(insertTotpSql)) {
+                        for (BackupTotpEntry bt : backupTotps) {
+                            String totpKey = totpDedupKey(bt.getIssuer(), bt.getAccountName(), bt.getSecret());
+                            if (mode == RestoreMode.MERGE && !seenTotps.add(totpKey)) {
+                                continue;
+                            }
+                            Instant now = Instant.now();
+                            Instant created = bt.getCreatedAt() != null ? bt.getCreatedAt() : now;
+                            Instant updated = bt.getUpdatedAt() != null ? bt.getUpdatedAt() : now;
+
+                            insertTotp.setString(1, crypto.encrypt(bt.getIssuer(), dek, "totp:issuer"));
+                            insertTotp.setString(2, crypto.encrypt(bt.getAccountName(), dek, "totp:account"));
+                            insertTotp.setString(3, crypto.encrypt(bt.getSecret(), dek, "totp:secret"));
+                            insertTotp.setString(4, created.toString());
+                            insertTotp.setString(5, updated.toString());
+                            insertTotp.addBatch();
+                        }
+                        insertTotp.executeBatch();
+                    }
+                }
+
                 conn.commit();
                 return restoredCount;
             } catch (Exception e) {
-                conn.rollback();
+                try {
+                    conn.rollback();
+                } catch (SQLException rollbackEx) {
+                    e.addSuppressed(rollbackEx);
+                }
                 throw e;
             }
         } catch (SQLException e) {
@@ -370,18 +453,12 @@ public class BackupService {
         throw new SQLException("Failed to insert restored category: " + bc.getName());
     }
 
-    private static boolean containsDuplicate(List<Credential> existing, BackupCredential candidate) {
-        String site = safeLower(candidate.getWebsiteName());
-        String user = safeLower(candidate.getUsername());
-        String pw = candidate.getPassword() == null ? "" : candidate.getPassword();
-        for (Credential c : existing) {
-            if (safeLower(c.getWebsiteName()).equals(site)
-                    && safeLower(c.getUsername()).equals(user)
-                    && pw.equals(c.getPassword())) {
-                return true;
-            }
-        }
-        return false;
+    private static String credentialDedupKey(String websiteName, String username, String password) {
+        return safeLower(websiteName) + "\0" + safeLower(username) + "\0" + (password == null ? "" : password);
+    }
+
+    private static String totpDedupKey(String issuer, String accountName, String secret) {
+        return safeLower(issuer) + "\0" + safeLower(accountName) + "\0" + (secret == null ? "" : secret.trim());
     }
 
     private static String safeLower(String s) {

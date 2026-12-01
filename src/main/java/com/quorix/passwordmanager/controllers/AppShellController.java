@@ -88,9 +88,12 @@ public class AppShellController {
         notificationsBtn.setOnAction(e -> openNotificationsModal());
 
         globalSearchField.setOnAction(e -> navigation.triggerTopSearch(globalSearchField.getText()));
-        globalSearchField.textProperty().addListener((obs, oldVal, newVal) -> {
-            if (newVal != null && !newVal.isBlank() && contentHost.getUserData() == AppRoute.ALL_PASSWORDS) {
-                // Live filtering when already on All Passwords is handled via re-navigation or listener
+        globalSearchField.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
+            if (globalSearchField.getParent() != null) {
+                globalSearchField.getParent().getStyleClass().remove("search-box-focused");
+                if (Boolean.TRUE.equals(isFocused)) {
+                    globalSearchField.getParent().getStyleClass().add("search-box-focused");
+                }
             }
         });
 
@@ -352,6 +355,15 @@ public class AppShellController {
             alerts.add(buildAlertItem("warning", "-pv-warning",
                     report.getReusedCount() + " reused password group(s)",
                     "Use unique passwords across every domain.",
+                    () -> {
+                        closeModal();
+                        navigation.navigateTo(AppRoute.SECURITY_AUDIT);
+                    }));
+        }
+        if (report.getDuplicateCount() > 0) {
+            alerts.add(buildAlertItem("content_copy", "-pv-warning",
+                    report.getDuplicateCount() + " duplicate credential(s) detected",
+                    "Review duplicate entries in Security Audit.",
                     () -> {
                         closeModal();
                         navigation.navigateTo(AppRoute.SECURITY_AUDIT);

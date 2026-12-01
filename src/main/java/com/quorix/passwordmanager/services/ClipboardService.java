@@ -6,11 +6,14 @@ import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.util.Duration;
 
+import java.util.concurrent.atomic.AtomicLong;
+
 /**
  * Copies credentials to the system clipboard and automatically clears sensitive secrets after timeout.
  */
 public class ClipboardService {
 
+    private final AtomicLong generation = new AtomicLong(0);
     private PauseTransition activeTimer;
     private String lastCopiedSecret;
 
@@ -18,7 +21,11 @@ public class ClipboardService {
         if (text == null) {
             return;
         }
+        final long opGen = generation.incrementAndGet();
         Runnable task = () -> {
+            if (generation.get() != opGen) {
+                return;
+            }
             Clipboard clipboard = Clipboard.getSystemClipboard();
             ClipboardContent content = new ClipboardContent();
             content.putString(text);
@@ -39,36 +46,42 @@ public class ClipboardService {
             }
         };
 
-        if (Platform.isFxApplicationThread()) {
-            task.run();
-        } else {
-            Platform.runLater(task);
-        }
+        runOnFxThread(task);
     }
 
     public void clearIfMatching() {
+        runOnFxThread(this::clearIfMatchingOnFxThread);
+    }
+
+    public void clearImmediately() {
+        generation.incrementAndGet();
+        runOnFxThread(() -> {
+            if (activeTimer != null) {
+                activeTimer.stop();
+                activeTimer = null;
+            }
+            clearIfMatchingOnFxThread();
+        });
+    }
+
+    private void clearIfMatchingOnFxThread() {
         if (lastCopiedSecret == null) {
+            activeTimer = null;
             return;
         }
-        Runnable task = () -> {
-            Clipboard clipboard = Clipboard.getSystemClipboard();
-            if (clipboard.hasString() && lastCopiedSecret.equals(clipboard.getString())) {
-                clipboard.clear();
-            }
-            lastCopiedSecret = null;
-        };
+        Clipboard clipboard = Clipboard.getSystemClipboard();
+        if (clipboard.hasString() && lastCopiedSecret.equals(clipboard.getString())) {
+            clipboard.clear();
+        }
+        lastCopiedSecret = null;
+        activeTimer = null;
+    }
+
+    private static void runOnFxThread(Runnable task) {
         if (Platform.isFxApplicationThread()) {
             task.run();
         } else {
             Platform.runLater(task);
         }
-    }
-
-    public void clearImmediately() {
-        if (activeTimer != null) {
-            activeTimer.stop();
-            activeTimer = null;
-        }
-        clearIfMatching();
     }
 }

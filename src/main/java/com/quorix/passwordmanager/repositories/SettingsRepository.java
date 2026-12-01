@@ -9,6 +9,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -46,7 +47,10 @@ public class SettingsRepository {
         Instant lastBackupAt = null;
         String rawBackupAt = map.get("last_backup_at");
         if (rawBackupAt != null && !rawBackupAt.isBlank()) {
-            lastBackupAt = Instant.parse(rawBackupAt);
+            try {
+                lastBackupAt = Instant.parse(rawBackupAt);
+            } catch (DateTimeParseException ignored) {
+            }
         }
         String lastBackupFile = map.get("last_backup_filename");
 
@@ -60,6 +64,9 @@ public class SettingsRepository {
     }
 
     public void save(AppSettings settings) {
+        if (settings == null) {
+            throw new IllegalArgumentException("Settings must not be null.");
+        }
         try (Connection conn = db.openConnection()) {
             conn.setAutoCommit(false);
             try {
@@ -78,9 +85,13 @@ public class SettingsRepository {
                 upsert(conn, "audit_skipped_ids", skippedCsv);
                 if (settings.getLastBackupAt() != null) {
                     upsert(conn, "last_backup_at", settings.getLastBackupAt().toString());
+                } else {
+                    deleteSetting(conn, "last_backup_at");
                 }
                 if (settings.getLastBackupFilename() != null) {
                     upsert(conn, "last_backup_filename", settings.getLastBackupFilename());
+                } else {
+                    deleteSetting(conn, "last_backup_filename");
                 }
                 conn.commit();
             } catch (SQLException e) {
@@ -89,6 +100,13 @@ public class SettingsRepository {
             }
         } catch (SQLException e) {
             throw new IllegalStateException("Failed to save application settings.", e);
+        }
+    }
+
+    private void deleteSetting(Connection conn, String key) throws SQLException {
+        try (PreparedStatement stmt = conn.prepareStatement("DELETE FROM app_settings WHERE setting_key = ?")) {
+            stmt.setString(1, key);
+            stmt.executeUpdate();
         }
     }
 

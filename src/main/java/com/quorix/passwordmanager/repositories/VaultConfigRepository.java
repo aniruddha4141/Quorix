@@ -115,11 +115,18 @@ public class VaultConfigRepository {
         try (Connection conn = db.openConnection()) {
             conn.setAutoCommit(false);
             try (PreparedStatement delCreds = conn.prepareStatement("DELETE FROM credentials");
+                 PreparedStatement delTotps = conn.prepareStatement("DELETE FROM totp_entries");
                  PreparedStatement delCustomCats = conn.prepareStatement("DELETE FROM categories WHERE is_default = 0");
-                 PreparedStatement delConfig = conn.prepareStatement("DELETE FROM vault_config")) {
+                 PreparedStatement delConfig = conn.prepareStatement("DELETE FROM vault_config");
+                 PreparedStatement delVaultSettings = conn.prepareStatement(
+                         "DELETE FROM app_settings WHERE setting_key IN (" +
+                                 "'dpapi_wrapped_dek', 'quick_unlock_enabled', 'audit_skipped_ids', " +
+                                 "'audit_skip_all', 'last_backup_at', 'last_backup_filename')")) {
                 delCreds.executeUpdate();
+                delTotps.executeUpdate();
                 delCustomCats.executeUpdate();
                 delConfig.executeUpdate();
+                delVaultSettings.executeUpdate();
                 conn.commit();
             } catch (SQLException e) {
                 conn.rollback();

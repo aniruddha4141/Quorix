@@ -17,6 +17,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -80,6 +81,7 @@ public class AllPasswordsController {
         addPasswordBtn.setOnAction(e -> navigation.openAddPassword(null, selectedCategoryId));
 
         filterSearchIcon.getChildren().setAll(IconFactory.createThemed("search", 16, "-pv-outline"));
+        UiComponents.bindContainerFocusClass("search-box", "search-box-focused", filterSearchField);
         if (initialQuery != null && !initialQuery.isBlank()) {
             filterSearchField.setText(initialQuery);
         }
@@ -293,6 +295,12 @@ public class AllPasswordsController {
         activeGrid = new GridPane();
         activeGrid.setHgap(16);
         activeGrid.setVgap(16);
+        for (int i = 0; i < 3; i++) {
+            ColumnConstraints cc = new ColumnConstraints();
+            cc.setPercentWidth(33.333);
+            cc.setHgrow(Priority.ALWAYS);
+            activeGrid.getColumnConstraints().add(cc);
+        }
         credentialsHost.getChildren().add(activeGrid);
     }
 
@@ -302,7 +310,7 @@ public class AllPasswordsController {
         for (Credential c : items) {
             VBox card = new VBox(14);
             card.getStyleClass().add("card");
-            card.setPrefWidth(360);
+            card.setMinWidth(0);
             card.setMaxWidth(Double.MAX_VALUE);
             GridPane.setHgrow(card, Priority.ALWAYS);
 
@@ -316,8 +324,10 @@ public class AllPasswordsController {
             HBox.setHgrow(titles, Priority.ALWAYS);
             Label name = new Label(c.getWebsiteName());
             name.getStyleClass().add("title-lg");
+            name.setMinWidth(0);
             Label user = new Label(c.getUsername().isBlank() ? c.getDisplayDomain() : c.getUsername());
             user.getStyleClass().add("body-sm");
+            user.setMinWidth(0);
             titles.getChildren().addAll(name, user);
             Button favBtn = createFavoriteButton(c);
             favBtn.setMinWidth(Region.USE_PREF_SIZE);

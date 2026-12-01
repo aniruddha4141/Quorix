@@ -93,6 +93,7 @@ public class UnlockVaultController {
         passwordField.textProperty().bindBidirectional(visiblePasswordField.textProperty());
         passwordField.setOnAction(e -> attemptUnlock());
         visiblePasswordField.setOnAction(e -> attemptUnlock());
+        bindInputGroupFocus(passwordField, visiblePasswordField);
 
         VaultConfig config = context.getVaultService().getVaultConfig().orElse(null);
         if (config != null) {
@@ -183,26 +184,56 @@ public class UnlockVaultController {
 
     private void attemptQuickUnlock(String dpapiWrappedDek) {
         hideError();
-        quickUnlockBtn.setDisable(true);
-        unlockBtn.setDisable(true);
+        setQuickUnlockBusy(true);
         quickUnlockBtn.setText("Waiting for Windows Hello...");
 
+        final AppContext expectedContext = context;
         Thread worker = new Thread(() -> {
             try {
-                context.getVaultService().unlockWithQuickUnlock(
-                        context.getWindowsHelloService(), dpapiWrappedDek);
-                Platform.runLater(() -> navigation.navigateTo(AppRoute.DASHBOARD));
+                expectedContext.getVaultService().unlockWithQuickUnlock(
+                        expectedContext.getWindowsHelloService(), dpapiWrappedDek);
+                Platform.runLater(() -> {
+                    if (navigation.getContext() == expectedContext) {
+                        navigation.navigateTo(AppRoute.DASHBOARD);
+                    }
+                });
             } catch (Exception ex) {
                 Platform.runLater(() -> {
-                    quickUnlockBtn.setDisable(false);
-                    unlockBtn.setDisable(false);
+                    setQuickUnlockBusy(false);
                     quickUnlockBtn.setText("Unlock with Windows Hello");
-                    showError(ex.getMessage());
+                    if (navigation.getContext() == expectedContext) {
+                        showError(ex.getMessage());
+                    }
                 });
             }
         }, "quorix-hello-unlock");
         worker.setDaemon(true);
         worker.start();
+    }
+
+    private void setQuickUnlockBusy(boolean busy) {
+        quickUnlockBtn.setDisable(busy);
+        unlockBtn.setDisable(busy);
+        passwordField.setDisable(busy);
+        visiblePasswordField.setDisable(busy);
+        toggleVisibilityBtn.setDisable(busy);
+        forgotBtn.setDisable(busy);
+        profileCombo.setDisable(busy);
+        newUserBtn.setDisable(busy);
+    }
+
+    private static void bindInputGroupFocus(javafx.scene.control.TextInputControl... fields) {
+        for (javafx.scene.control.TextInputControl field : fields) {
+            field.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
+                javafx.scene.Parent group = field.getParent() != null ? field.getParent().getParent() : null;
+                if (group != null) {
+                    group.getStyleClass().remove("input-group-focused");
+                    if (Boolean.TRUE.equals(isFocused)) {
+                        group.getStyleClass().add("input-group-focused");
+                    }
+                }
+            });
+        }
     }
 
     private void showForgotModal() {

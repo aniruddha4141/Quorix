@@ -1,6 +1,7 @@
 package com.quorix.passwordmanager.configuration;
 
 import java.time.Instant;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -115,7 +116,7 @@ public class AppSettings {
     }
 
     public Set<Long> getAuditSkippedIds() {
-        return auditSkippedIds;
+        return Collections.unmodifiableSet(auditSkippedIds);
     }
 
     public void setAuditSkippedIds(Set<Long> auditSkippedIds) {

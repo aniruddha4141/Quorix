@@ -68,9 +68,17 @@ public final class IconFactory {
     private IconFactory() {
     }
 
+    private static String resolvePath(String name) {
+        String fallback = PATHS.get("shield_lock");
+        if (name == null || name.isBlank()) {
+            return fallback;
+        }
+        return PATHS.getOrDefault(name, fallback);
+    }
+
     public static Node create(String name, double sizePx, String cssStyleClass) {
         SVGPath path = new SVGPath();
-        path.setContent(PATHS.getOrDefault(name, PATHS.get("shield_lock")));
+        path.setContent(resolvePath(name));
         double scale = sizePx / 24.0;
         path.setScaleX(scale);
         path.setScaleY(scale);
@@ -85,7 +93,7 @@ public final class IconFactory {
 
     public static Node createColored(String name, double sizePx, Color color) {
         SVGPath path = new SVGPath();
-        path.setContent(PATHS.getOrDefault(name, PATHS.get("shield_lock")));
+        path.setContent(resolvePath(name));
         path.setFill(color);
         double scale = sizePx / 24.0;
         path.setScaleX(scale);
@@ -100,8 +108,9 @@ public final class IconFactory {
      */
     public static Node createThemed(String name, double sizePx, String cssColorToken) {
         SVGPath path = new SVGPath();
-        path.setContent(PATHS.getOrDefault(name, PATHS.get("shield_lock")));
-        path.setStyle("-fx-fill: " + cssColorToken + ";");
+        path.setContent(resolvePath(name));
+        String token = (cssColorToken != null && !cssColorToken.isBlank()) ? cssColorToken : "-pv-text";
+        path.setStyle("-fx-fill: " + token + ";");
         double scale = sizePx / 24.0;
         path.setScaleX(scale);
         path.setScaleY(scale);

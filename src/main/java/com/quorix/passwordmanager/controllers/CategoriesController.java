@@ -4,11 +4,13 @@ import com.quorix.passwordmanager.configuration.AppContext;
 import com.quorix.passwordmanager.models.Category;
 import com.quorix.passwordmanager.navigation.NavigationManager;
 import com.quorix.passwordmanager.utilities.IconFactory;
+import javafx.event.Event;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -111,18 +113,14 @@ public class CategoriesController {
             Button renameBtn = new Button();
             renameBtn.getStyleClass().add("btn-ghost-icon");
             renameBtn.setGraphic(IconFactory.createThemed("edit", 16, "-pv-text-muted"));
-            renameBtn.setOnAction(e -> {
-                e.consume();
-                openCategoryModal(cat);
-            });
+            renameBtn.addEventHandler(MouseEvent.MOUSE_CLICKED, Event::consume);
+            renameBtn.setOnAction(e -> openCategoryModal(cat));
 
             Button deleteBtn = new Button();
             deleteBtn.getStyleClass().add("btn-ghost-icon");
             deleteBtn.setGraphic(IconFactory.createThemed("delete", 16, "-pv-text-muted"));
-            deleteBtn.setOnAction(e -> {
-                e.consume();
-                confirmDeleteCategory(cat);
-            });
+            deleteBtn.addEventHandler(MouseEvent.MOUSE_CLICKED, Event::consume);
+            deleteBtn.setOnAction(e -> confirmDeleteCategory(cat));
             footer.getChildren().addAll(renameBtn, deleteBtn);
         } else {
             Label sys = new Label("Default");

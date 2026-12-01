@@ -158,10 +158,13 @@ public class Credential {
         }
         String trimmed = websiteName.trim();
         if (trimmed.toLowerCase(java.util.Locale.ROOT).startsWith("www.") && trimmed.length() > 4) {
-            trimmed = trimmed.substring(4);
+            trimmed = trimmed.substring(4).trim();
+        }
+        if (trimmed.isEmpty()) {
+            return "QX";
         }
         String[] words = trimmed.split("\\s+");
-        if (words.length >= 2) {
+        if (words.length >= 2 && !words[0].isEmpty() && !words[1].isEmpty()) {
             return ("" + Character.toUpperCase(words[0].charAt(0))
                     + Character.toUpperCase(words[1].charAt(0)));
         }

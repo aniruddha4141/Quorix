@@ -38,7 +38,7 @@ public final class UiComponents {
         box.getStyleClass().add(large ? "site-avatar-lg" : "site-avatar");
         Label lbl = new Label(initials);
         lbl.getStyleClass().add(large ? "headline-md" : "title-md");
-        String accent = AVATAR_ACCENTS[(int) (Math.abs(seed) % AVATAR_ACCENTS.length)];
+        String accent = AVATAR_ACCENTS[Math.floorMod(seed, AVATAR_ACCENTS.length)];
         lbl.setStyle("-fx-text-fill: " + accent + ";");
         box.getChildren().add(lbl);
 
@@ -150,6 +150,34 @@ public final class UiComponents {
     }
 
     /**
+     * Toggles a CSS focus class on the nearest ancestor matching {@code containerStyleClass}
+     * whenever any of the supplied controls gains or loses focus.
+     */
+    public static void bindContainerFocusClass(String containerStyleClass, String focusedClass,
+                                               javafx.scene.control.Control... controls) {
+        if (controls == null) {
+            return;
+        }
+        for (javafx.scene.control.Control control : controls) {
+            if (control == null) {
+                continue;
+            }
+            control.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
+                javafx.scene.Parent cur = control.getParent();
+                while (cur != null && !cur.getStyleClass().contains(containerStyleClass)) {
+                    cur = cur.getParent();
+                }
+                if (cur != null) {
+                    cur.getStyleClass().remove(focusedClass);
+                    if (Boolean.TRUE.equals(isFocused)) {
+                        cur.getStyleClass().add(focusedClass);
+                    }
+                }
+            });
+        }
+    }
+
+    /**
      * Opens a shared modal allowing the user to auto-sort credentials into built-in categories.
      */
     public static void openAutoSortModal(com.quorix.passwordmanager.navigation.NavigationManager navigation,
@@ -182,18 +210,24 @@ public final class UiComponents {
         Button runBtn = new Button("Auto-Sort Now");
         runBtn.getStyleClass().add("btn-primary");
         runBtn.setOnAction(e -> {
-            var res = context.getVaultService().autoCategorizeCredentials(onlyOtherCheck.isSelected());
-            navigation.closeModal();
-            navigation.refreshSidebarStats();
-            if (onSorted != null) {
-                onSorted.run();
-            }
-            if (res.updated() == 0) {
-                navigation.showToast("All matching passwords are already in their best categories", false);
-            } else {
-                navigation.showToast("Auto-sorted " + res.updated() + " password"
-                        + (res.updated() == 1 ? "" : "s") + " across "
-                        + res.movedPerCategory().size() + " categories", false);
+            try {
+                var res = context.getVaultService().autoCategorizeCredentials(onlyOtherCheck.isSelected());
+                navigation.closeModal();
+                navigation.refreshSidebarStats();
+                if (onSorted != null) {
+                    onSorted.run();
+                }
+                if (res.updated() == 0) {
+                    navigation.showToast("All matching passwords are already in their best categories", false);
+                } else {
+                    int catCount = res.movedPerCategory().size();
+                    navigation.showToast("Auto-sorted " + res.updated() + " password"
+                            + (res.updated() == 1 ? "" : "s") + " across "
+                            + catCount + (catCount == 1 ? " category" : " categories"), false);
+                }
+            } catch (Exception ex) {
+                navigation.closeModal();
+                navigation.showToast("Auto-sort failed: " + ex.getMessage(), true);
             }
         });
 

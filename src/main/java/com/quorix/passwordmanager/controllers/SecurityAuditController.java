@@ -21,8 +21,11 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -48,6 +51,8 @@ public class SecurityAuditController {
     private NavigationManager navigation;
     private AppContext context;
     private final Set<Long> selectedCredentialIds = new HashSet<>();
+    private final Map<Long, List<CheckBox>> checkBoxesByCredentialId = new HashMap<>();
+    private boolean syncingSelection;
 
     public void init(NavigationManager navigation, AppContext context) {
         this.navigation = navigation;
@@ -74,6 +79,7 @@ public class SecurityAuditController {
 
     private void runAuditAndRender() {
         selectedCredentialIds.clear();
+        checkBoxesByCredentialId.clear();
         updateSkipSelectedButton();
 
         List<Credential> all = context.getVaultService().listAllCredentials();
@@ -146,14 +152,30 @@ public class SecurityAuditController {
             }
 
             Credential c = issue.credential();
+            long credId = c.getId();
             CheckBox selectBox = new CheckBox();
             selectBox.getStyleClass().add("pv-check");
-            selectBox.setSelected(selectedCredentialIds.contains(c.getId()));
+            selectBox.setSelected(selectedCredentialIds.contains(credId));
+            checkBoxesByCredentialId.computeIfAbsent(credId, k -> new ArrayList<>()).add(selectBox);
             selectBox.selectedProperty().addListener((obs, oldV, newV) -> {
-                if (Boolean.TRUE.equals(newV)) {
-                    selectedCredentialIds.add(c.getId());
+                if (syncingSelection) {
+                    return;
+                }
+                boolean selected = Boolean.TRUE.equals(newV);
+                if (selected) {
+                    selectedCredentialIds.add(credId);
                 } else {
-                    selectedCredentialIds.remove(c.getId());
+                    selectedCredentialIds.remove(credId);
+                }
+                syncingSelection = true;
+                try {
+                    for (CheckBox sibling : checkBoxesByCredentialId.getOrDefault(credId, List.of())) {
+                        if (sibling != selectBox && sibling.isSelected() != selected) {
+                            sibling.setSelected(selected);
+                        }
+                    }
+                } finally {
+                    syncingSelection = false;
                 }
                 updateSkipSelectedButton();
             });

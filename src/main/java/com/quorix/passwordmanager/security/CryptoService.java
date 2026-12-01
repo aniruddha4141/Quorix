@@ -6,9 +6,9 @@ import javax.crypto.SecretKey;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.PBEKeySpec;
-import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Base64;
@@ -59,7 +59,7 @@ public class CryptoService {
     public SecretKey generateDataEncryptionKey() {
         byte[] keyBytes = generateRandomBytes(KEY_LENGTH_BYTES);
         try {
-            return new SecretKeySpec(keyBytes, "AES");
+            return createAesKey(keyBytes);
         } finally {
             Arrays.fill(keyBytes, (byte) 0);
         }
@@ -83,7 +83,7 @@ public class CryptoService {
         try {
             SecretKeyFactory factory = SecretKeyFactory.getInstance(KDF_ALGORITHM);
             derived = factory.generateSecret(spec).getEncoded();
-            return new SecretKeySpec(derived, "AES");
+            return createAesKey(derived);
         } catch (GeneralSecurityException e) {
             throw new CryptoException("Failed to derive cryptographic key.", e);
         } finally {
@@ -125,7 +125,7 @@ public class CryptoService {
             if (rawDek.length != KEY_LENGTH_BYTES) {
                 throw new CryptoException("Unwrapped key has unexpected length.");
             }
-            return new SecretKeySpec(rawDek, "AES");
+            return createAesKey(rawDek);
         } finally {
             if (rawDek != null) {
                 Arrays.fill(rawDek, (byte) 0);
@@ -185,7 +185,7 @@ public class CryptoService {
             throw new CryptoException("Encrypted payload is missing.");
         }
         Objects.requireNonNull(key, "Decryption key is required");
-        String[] parts = encryptedPayload.split(":");
+        String[] parts = encryptedPayload.split(":", -1);
         if (parts.length != 3) {
             throw new CryptoException("Unsupported or malformed ciphertext format.");
         }
@@ -224,6 +224,17 @@ public class CryptoService {
     }
 
     /**
+     * Creates a destroyable AES {@link SecretKey} whose {@code destroy()} method zeros the raw key bytes.
+     */
+    public static SecretKey createAesKey(byte[] keyBytes) {
+        Objects.requireNonNull(keyBytes, "Key bytes must not be null");
+        if (keyBytes.length == 0) {
+            throw new IllegalArgumentException("Key bytes must not be empty");
+        }
+        return new DestroyableAesKey(keyBytes);
+    }
+
+    /**
      * Best-effort wipe for raw key bytes if exposed.
      */
     public static void wipeSecretKey(SecretKey key) {
@@ -233,7 +244,80 @@ public class CryptoService {
         try {
             key.destroy();
         } catch (Exception ignored) {
-            // SecretKeySpec does not always support destroy() in standard JCA providers
+            // Non-destroyable SecretKey implementations (e.g., SecretKeySpec) do not support destroy()
+        }
+    }
+
+    /**
+     * Destroyable AES {@link SecretKey} wrapper that explicitly zeros its backing byte array on {@link #destroy()}.
+     */
+    private static final class DestroyableAesKey implements SecretKey {
+        private final byte[] keyBytes;
+        private volatile boolean destroyed;
+
+        private DestroyableAesKey(byte[] rawKey) {
+            this.keyBytes = rawKey.clone();
+        }
+
+        @Override
+        public String getAlgorithm() {
+            return "AES";
+        }
+
+        @Override
+        public String getFormat() {
+            return "RAW";
+        }
+
+        @Override
+        public byte[] getEncoded() {
+            if (destroyed) {
+                throw new IllegalStateException("SecretKey has been destroyed.");
+            }
+            return keyBytes.clone();
+        }
+
+        @Override
+        public void destroy() {
+            if (!destroyed) {
+                Arrays.fill(keyBytes, (byte) 0);
+                destroyed = true;
+            }
+        }
+
+        @Override
+        public boolean isDestroyed() {
+            return destroyed;
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) {
+                return true;
+            }
+            if (!(obj instanceof SecretKey other) || destroyed || other.isDestroyed()) {
+                return false;
+            }
+            if (!"AES".equalsIgnoreCase(other.getAlgorithm())) {
+                return false;
+            }
+            byte[] otherBytes = other.getEncoded();
+            if (otherBytes == null) {
+                return false;
+            }
+            try {
+                return MessageDigest.isEqual(keyBytes, otherBytes);
+            } finally {
+                Arrays.fill(otherBytes, (byte) 0);
+            }
+        }
+
+        @Override
+        public int hashCode() {
+            if (destroyed) {
+                return 0;
+            }
+            return Arrays.hashCode(keyBytes) ^ "AES".hashCode();
         }
     }
 }

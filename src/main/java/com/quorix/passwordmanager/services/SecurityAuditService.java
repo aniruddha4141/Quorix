@@ -119,8 +119,9 @@ public class SecurityAuditService {
         flaggedIds.addAll(duplicateIds);
 
         int total = credentials.size();
-        int healthy = Math.max(0, total - flaggedIds.size());
-        int score = computeHealthScore(total, weakIds.size(), reusedIds.size(), duplicateIds.size());
+        int activeCount = activeCredentials.size();
+        int healthy = Math.max(0, activeCount - flaggedIds.size());
+        int score = computeHealthScore(activeCount, weakIds.size(), reusedIds.size(), duplicateIds.size());
         String healthLabel = resolveHealthLabel(score);
 
         return new AuditReport(
@@ -142,31 +143,34 @@ public class SecurityAuditService {
 
     public DashboardSummary buildDashboardSummary(List<Credential> credentials, List<Category> categories,
                                                   Set<Long> skippedCredentialIds, boolean skipAll) {
-        AuditReport audit = analyze(credentials, skippedCredentialIds, skipAll);
-        int favorites = (int) credentials.stream().filter(Credential::isFavorite).count();
+        List<Credential> safeCredentials = credentials != null ? credentials : List.of();
+        List<Category> safeCategories = categories != null ? categories : List.of();
 
-        List<Credential> recentlyAccessed = credentials.stream()
+        AuditReport audit = analyze(safeCredentials, skippedCredentialIds, skipAll);
+        int favorites = (int) safeCredentials.stream().filter(Credential::isFavorite).count();
+
+        List<Credential> recentlyAccessed = safeCredentials.stream()
                 .filter(c -> c.getLastAccessedAt() != null)
                 .sorted(Comparator.comparing(Credential::getLastAccessedAt).reversed())
                 .limit(4)
                 .collect(Collectors.toCollection(ArrayList::new));
 
         if (recentlyAccessed.isEmpty()) {
-            recentlyAccessed = credentials.stream()
+            recentlyAccessed = safeCredentials.stream()
                     .sorted(Comparator.comparing(Credential::getUpdatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
                     .limit(4)
                     .toList();
         }
 
-        List<Credential> recentlyAdded = credentials.stream()
+        List<Credential> recentlyAdded = safeCredentials.stream()
                 .sorted(Comparator.comparing(Credential::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
                 .limit(4)
                 .toList();
 
         return new DashboardSummary(
-                credentials.size(),
+                safeCredentials.size(),
                 favorites,
-                categories.size(),
+                safeCategories.size(),
                 audit.getWeakCount(),
                 audit.getReusedCount(),
                 audit.getReusedSiteCount(),

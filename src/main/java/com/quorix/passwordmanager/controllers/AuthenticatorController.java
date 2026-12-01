@@ -84,6 +84,7 @@ public class AuthenticatorController {
         this.context = context;
 
         searchIconHolder.getChildren().setAll(IconFactory.createThemed("search", 18, "-pv-outline"));
+        UiComponents.bindContainerFocusClass("search-box", "search-box-focused", filterField);
         emptyIconHolder.getChildren().setAll(IconFactory.createThemed("verified_user", 36, "-pv-primary"));
 
         importKeysBtn.setGraphic(IconFactory.createThemed("upload_file", 16, "-pv-text"));
@@ -97,6 +98,11 @@ public class AuthenticatorController {
         emptyAddBtn.setOnAction(e -> openAddEditModal(null));
 
         filterField.textProperty().addListener((obs, o, n) -> refreshCards());
+        cardsGrid.sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (newScene == null) {
+                stopTimeline();
+            }
+        });
 
         refreshCards();
     }
@@ -149,15 +155,29 @@ public class AuthenticatorController {
         List<DisplayItem> items = new ArrayList<>();
         for (TotpEntry e : context.getVaultService().listTotpEntries()) {
             if (TotpService.isValid(e.getSecret())) {
-                items.add(new DisplayItem(e.getIssuer(), e.getAccountName(), e.getSecret(), e.getId(), null));
+                items.add(new DisplayItem(
+                        safeText(e.getIssuer(), "2FA Account"),
+                        e.getAccountName() == null ? "" : e.getAccountName(),
+                        e.getSecret(),
+                        e.getId(),
+                        null));
             }
         }
         for (Credential c : context.getVaultService().listAllCredentials()) {
             if (c.hasTotp() && TotpService.isValid(c.getTotpSecret())) {
-                items.add(new DisplayItem(c.getWebsiteName(), c.getUsername(), c.getTotpSecret(), null, c.getId()));
+                items.add(new DisplayItem(
+                        safeText(c.getWebsiteName(), "Linked Account"),
+                        c.getUsername() == null ? "" : c.getUsername(),
+                        c.getTotpSecret(),
+                        null,
+                        c.getId()));
             }
         }
         return items;
+    }
+
+    private static String safeText(String value, String fallback) {
+        return (value == null || value.isBlank()) ? fallback : value;
     }
 
     private VBox buildTotpCard(DisplayItem item) {
@@ -485,10 +505,13 @@ public class AuthenticatorController {
     }
 
     private static java.awt.image.BufferedImage fxImageToBufferedImage(javafx.scene.image.Image fxImage) {
-        int w = (int) Math.ceil(fxImage.getWidth());
-        int h = (int) Math.ceil(fxImage.getHeight());
-        java.awt.image.BufferedImage bImg = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        int w = (int) Math.floor(fxImage.getWidth());
+        int h = (int) Math.floor(fxImage.getHeight());
         javafx.scene.image.PixelReader reader = fxImage.getPixelReader();
+        if (w <= 0 || h <= 0 || reader == null) {
+            throw new IllegalArgumentException("Clipboard image is empty or unreadable. Try taking a fresh screenshot.");
+        }
+        java.awt.image.BufferedImage bImg = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
                 bImg.setRGB(x, y, reader.getArgb(x, y));

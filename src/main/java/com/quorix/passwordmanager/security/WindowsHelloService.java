@@ -1,16 +1,18 @@
 package com.quorix.passwordmanager.security;
 
 import javax.crypto.SecretKey;
-import javax.crypto.spec.SecretKeySpec;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Wraps and unwraps the vault DEK using Windows DPAPI (CurrentUser scope) and gates
@@ -41,11 +43,17 @@ public class WindowsHelloService {
         if (!isSupportedPlatform()) {
             throw new IllegalStateException("Windows Hello / DPAPI quick unlock is only supported on Windows.");
         }
+        Objects.requireNonNull(dek, "DEK must not be null.");
         byte[] raw = dek.getEncoded();
         try {
+            if (raw == null || raw.length != CryptoService.KEY_LENGTH_BYTES) {
+                throw new CryptoException("Invalid DEK key material.");
+            }
             return bridge.protect(raw);
         } finally {
-            Arrays.fill(raw, (byte) 0);
+            if (raw != null) {
+                Arrays.fill(raw, (byte) 0);
+            }
         }
     }
 
@@ -58,12 +66,14 @@ public class WindowsHelloService {
         }
         byte[] raw = bridge.unprotectWithVerification(protectedBlob);
         try {
-            if (raw.length != 32) {
+            if (raw == null || raw.length != CryptoService.KEY_LENGTH_BYTES) {
                 throw new CryptoException("Unwrapped Quick Unlock key has invalid length.");
             }
-            return new SecretKeySpec(raw, "AES");
+            return CryptoService.createAesKey(raw);
         } finally {
-            Arrays.fill(raw, (byte) 0);
+            if (raw != null) {
+                Arrays.fill(raw, (byte) 0);
+            }
         }
     }
 
@@ -103,17 +113,20 @@ public class WindowsHelloService {
                         $availOp = [Windows.Security.Credentials.UI.UserConsentVerifier]::CheckAvailabilityAsync()
                         $availTask = $asTaskMethod.MakeGenericMethod([Windows.Security.Credentials.UI.UserConsentVerifierAvailability]).Invoke($null, @($availOp))
                         $avail = $availTask.GetAwaiter().GetResult().ToString()
-                        if ($avail -eq 'Available') {
-                            $verOp = [Windows.Security.Credentials.UI.UserConsentVerifier]::RequestVerificationAsync('Unlock Quorix Vault')
-                            $verTask = $asTaskMethod.MakeGenericMethod([Windows.Security.Credentials.UI.UserConsentVerificationResult]).Invoke($null, @($verOp))
-                            $ver = $verTask.GetAwaiter().GetResult().ToString()
-                            if ($ver -ne 'Verified') {
-                                [Console]::Error.WriteLine('HELLO_CANCELLED:' + $ver)
-                                exit 2
-                            }
+                        if ($avail -ne 'Available') {
+                            [Console]::Error.WriteLine('HELLO_UNAVAILABLE:' + $avail)
+                            exit 3
+                        }
+                        $verOp = [Windows.Security.Credentials.UI.UserConsentVerifier]::RequestVerificationAsync('Unlock Quorix Vault')
+                        $verTask = $asTaskMethod.MakeGenericMethod([Windows.Security.Credentials.UI.UserConsentVerificationResult]).Invoke($null, @($verOp))
+                        $ver = $verTask.GetAwaiter().GetResult().ToString()
+                        if ($ver -ne 'Verified') {
+                            [Console]::Error.WriteLine('HELLO_CANCELLED:' + $ver)
+                            exit 2
                         }
                     } catch {
-                        if ($_.Exception.Message -like '*HELLO_CANCELLED*') { throw }
+                        [Console]::Error.WriteLine('HELLO_UNAVAILABLE:' + $_.Exception.Message)
+                        exit 3
                     }
                     $enc = [Convert]::FromBase64String($blobB64)
                     $entropy = [Text.Encoding]::UTF8.GetBytes('%s')
@@ -141,26 +154,62 @@ public class WindowsHelloService {
                     writer.flush();
                 }
 
-                String stdout;
-                try (BufferedReader reader = new BufferedReader(
-                        new InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8))) {
-                    stdout = reader.readLine();
-                }
-                String stderr = new String(proc.getErrorStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+                AtomicReference<String> stdoutRef = new AtomicReference<>();
+                AtomicReference<String> stderrRef = new AtomicReference<>("");
+                AtomicReference<IOException> ioErrorRef = new AtomicReference<>();
+
+                Thread stdoutThread = new Thread(() -> {
+                    try (BufferedReader reader = new BufferedReader(
+                            new InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8))) {
+                        stdoutRef.set(reader.readLine());
+                    } catch (IOException e) {
+                        ioErrorRef.compareAndSet(null, e);
+                    }
+                }, "quorix-ps-stdout");
+                stdoutThread.setDaemon(true);
+
+                Thread stderrThread = new Thread(() -> {
+                    try {
+                        stderrRef.set(new String(proc.getErrorStream().readAllBytes(), StandardCharsets.UTF_8).trim());
+                    } catch (IOException e) {
+                        ioErrorRef.compareAndSet(null, e);
+                    }
+                }, "quorix-ps-stderr");
+                stderrThread.setDaemon(true);
+
+                stdoutThread.start();
+                stderrThread.start();
 
                 if (!proc.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
                     proc.destroyForcibly();
+                    stdoutThread.join(1000);
+                    stderrThread.join(1000);
                     throw new CryptoException("Windows Hello verification timed out.");
                 }
+                stdoutThread.join(5000);
+                stderrThread.join(5000);
+
+                String stdout = stdoutRef.get();
+                String stderr = stderrRef.get();
+                if (ioErrorRef.get() != null) {
+                    throw ioErrorRef.get();
+                }
+
                 int code = proc.exitValue();
                 if (code == 2 || stderr.contains("HELLO_CANCELLED")) {
                     throw new CryptoException("Windows Hello verification was cancelled.");
+                }
+                if (code == 3 || stderr.contains("HELLO_UNAVAILABLE")) {
+                    throw new CryptoException("Windows Hello verification is unavailable.");
                 }
                 if (code != 0 || stdout == null || stdout.isBlank()) {
                     throw new CryptoException("Windows DPAPI / Hello operation failed"
                             + (stderr.isEmpty() ? "." : ": " + stderr));
                 }
                 return stdout.trim();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new CryptoException("Windows Hello verification was interrupted.", e);
             } catch (CryptoException ce) {
                 throw ce;
             } catch (Exception e) {

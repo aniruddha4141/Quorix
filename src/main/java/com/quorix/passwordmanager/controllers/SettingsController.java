@@ -66,6 +66,7 @@ public class SettingsController {
 
     private NavigationManager navigation;
     private AppContext context;
+    private boolean suppressQuickUnlockListener = false;
 
     public void init(NavigationManager navigation, AppContext context) {
         this.navigation = navigation;
@@ -144,6 +145,9 @@ public class SettingsController {
             }
         });
         quickUnlockCheck.selectedProperty().addListener((obs, oldVal, newVal) -> {
+            if (suppressQuickUnlockListener) {
+                return;
+            }
             AppSettings current = context.getSettingsService().getSettings();
             if (Boolean.TRUE.equals(newVal)) {
                 try {
@@ -154,7 +158,12 @@ public class SettingsController {
                     context.getSettingsService().save(current);
                     navigation.showToast("Windows Hello / Quick Unlock enabled", false);
                 } catch (Exception ex) {
-                    quickUnlockCheck.setSelected(false);
+                    suppressQuickUnlockListener = true;
+                    try {
+                        quickUnlockCheck.setSelected(false);
+                    } finally {
+                        suppressQuickUnlockListener = false;
+                    }
                     navigation.showToast("Unable to enable Quick Unlock: " + ex.getMessage(), true);
                 }
             } else {

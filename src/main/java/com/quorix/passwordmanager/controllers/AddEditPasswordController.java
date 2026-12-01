@@ -118,6 +118,9 @@ public class AddEditPasswordController {
         errorIconHolder.getChildren().setAll(IconFactory.createThemed("warning", 16, "-pv-error"));
 
         totpSecretField.textProperty().addListener((obs, o, n) -> updateTotpPreview(n));
+        com.quorix.passwordmanager.utilities.UiComponents.bindContainerFocusClass(
+                "input-group", "input-group-focused",
+                usernameField, passwordField, passwordVisibleField, totpSecretField);
 
         togglePwBtn.setGraphic(IconFactory.createThemed("visibility", 18, "-pv-text-muted"));
         togglePwBtn.setOnAction(e -> togglePassword());

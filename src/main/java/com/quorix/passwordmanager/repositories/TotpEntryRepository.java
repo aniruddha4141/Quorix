@@ -77,7 +77,9 @@ public class TotpEntryRepository {
             stmt.setString(3, crypto.encrypt(entry.getSecret(), dek, AAD_SECRET));
             stmt.setString(4, updated.toString());
             stmt.setLong(5, entry.getId());
-            stmt.executeUpdate();
+            if (stmt.executeUpdate() == 0) {
+                throw new IllegalStateException("2FA entry not found: " + entry.getId());
+            }
             entry.setUpdatedAt(updated);
         } catch (SQLException e) {
             throw new IllegalStateException("Failed to update 2FA entry " + entry.getId(), e);

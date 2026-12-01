@@ -15,6 +15,7 @@ public class BackupPayload {
     private String ownerEmail;
     private List<BackupCategory> categories;
     private List<BackupCredential> credentials;
+    private List<BackupTotpEntry> totpEntries;
 
     public BackupPayload() {
     }
@@ -57,6 +58,14 @@ public class BackupPayload {
 
     public void setCredentials(List<BackupCredential> credentials) {
         this.credentials = credentials;
+    }
+
+    public List<BackupTotpEntry> getTotpEntries() {
+        return totpEntries;
+    }
+
+    public void setTotpEntries(List<BackupTotpEntry> totpEntries) {
+        this.totpEntries = totpEntries;
     }
 
     public static class BackupCategory {
@@ -210,6 +219,57 @@ public class BackupPayload {
 
         public void setLastAccessedAt(Instant lastAccessedAt) {
             this.lastAccessedAt = lastAccessedAt;
+        }
+    }
+
+    public static class BackupTotpEntry {
+        private String issuer;
+        private String accountName;
+        private String secret;
+        private Instant createdAt;
+        private Instant updatedAt;
+
+        public BackupTotpEntry() {
+        }
+
+        public String getIssuer() {
+            return issuer;
+        }
+
+        public void setIssuer(String issuer) {
+            this.issuer = issuer;
+        }
+
+        public String getAccountName() {
+            return accountName;
+        }
+
+        public void setAccountName(String accountName) {
+            this.accountName = accountName;
+        }
+
+        public String getSecret() {
+            return secret;
+        }
+
+        public void setSecret(String secret) {
+            this.secret = secret;
+        }
+
+        public Instant getCreatedAt() {
+            return createdAt;
+        }
+
+        public void setCreatedAt(Instant createdAt) {
+            this.createdAt = createdAt;
+        }
+
+        public Instant getUpdatedAt() {
+            return updatedAt;
+        }
+
+        public void setUpdatedAt(Instant updatedAt) {
+            this.updatedAt = updatedAt;
         }
     }
 }

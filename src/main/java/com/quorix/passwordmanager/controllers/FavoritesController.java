@@ -96,17 +96,19 @@ public class FavoritesController {
                 c.getInitials(), c.getId(), false,
                 c.getWebsiteUrl().isBlank() ? c.getWebsiteName() : c.getWebsiteUrl());
         VBox titles = new VBox(2);
+        titles.setMinWidth(0);
+        HBox.setHgrow(titles, Priority.ALWAYS);
         Label siteLbl = new Label(c.getWebsiteName());
         siteLbl.getStyleClass().add("title-lg");
+        siteLbl.setMinWidth(0);
         Label userLbl = new Label(c.getUsername().isBlank() ? c.getDisplayDomain() : c.getUsername());
         userLbl.getStyleClass().add("body-sm");
+        userLbl.setMinWidth(0);
         titles.getChildren().addAll(siteLbl, userLbl);
-
-        Region sp = new Region();
-        HBox.setHgrow(sp, Priority.ALWAYS);
 
         Button unpinBtn = new Button();
         unpinBtn.getStyleClass().add("btn-ghost-icon");
+        unpinBtn.setMinWidth(Region.USE_PREF_SIZE);
         unpinBtn.setGraphic(IconFactory.createThemed("star", 20, "-pv-warning"));
         unpinBtn.setOnAction(e -> {
             context.getVaultService().toggleFavorite(c.getId(), false);
@@ -114,7 +116,7 @@ public class FavoritesController {
             renderFavorites();
             navigation.showToast("Removed " + c.getWebsiteName() + " from favorites", false);
         });
-        header.getChildren().addAll(avatar, titles, sp, unpinBtn);
+        header.getChildren().addAll(avatar, titles, unpinBtn);
 
         // Masked Password + Strength Box
         HBox pwBox = new HBox(10);
@@ -142,16 +144,19 @@ public class FavoritesController {
         footer.setStyle("-fx-border-color: -pv-outline-variant transparent transparent transparent; -fx-border-width: 1 0 0 0; -fx-padding: 12 0 0 0;");
         Label catBadge = new Label(c.getCategoryName() != null ? c.getCategoryName() : "Other");
         catBadge.getStyleClass().add("pill-badge");
+        catBadge.setMinWidth(Region.USE_PREF_SIZE);
 
         Region sp3 = new Region();
         HBox.setHgrow(sp3, Priority.ALWAYS);
 
         Button detailsBtn = new Button("Details");
         detailsBtn.getStyleClass().add("btn-secondary");
+        detailsBtn.setMinWidth(Region.USE_PREF_SIZE);
         detailsBtn.setOnAction(e -> navigation.openPasswordDetails(c.getId()));
 
         Button copyBtn = new Button("Copy");
         copyBtn.getStyleClass().add("btn-primary");
+        copyBtn.setMinWidth(Region.USE_PREF_SIZE);
         copyBtn.setOnAction(e -> {
             int clearSec = context.getSettingsService().getSettings().getClipboardClearSeconds();
             context.getClipboardService().copyText(c.getPassword(), true, clearSec);

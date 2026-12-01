@@ -20,7 +20,11 @@ public class VaultSession {
     }
 
     public synchronized void unlock(SecretKey dek, String ownerEmail, String passwordHint) {
-        this.dataEncryptionKey = Objects.requireNonNull(dek, "DEK must not be null");
+        SecretKey nextDek = Objects.requireNonNull(dek, "DEK must not be null");
+        if (this.dataEncryptionKey != null && this.dataEncryptionKey != nextDek) {
+            CryptoService.wipeSecretKey(this.dataEncryptionKey);
+        }
+        this.dataEncryptionKey = nextDek;
         this.ownerEmail = ownerEmail;
         this.passwordHint = passwordHint;
         Instant now = Instant.now();
@@ -29,7 +33,11 @@ public class VaultSession {
     }
 
     public synchronized void updateKey(SecretKey newDek) {
-        this.dataEncryptionKey = Objects.requireNonNull(newDek, "DEK must not be null");
+        SecretKey nextDek = Objects.requireNonNull(newDek, "DEK must not be null");
+        if (this.dataEncryptionKey != null && this.dataEncryptionKey != nextDek) {
+            CryptoService.wipeSecretKey(this.dataEncryptionKey);
+        }
+        this.dataEncryptionKey = nextDek;
         this.lastActivityAt = Instant.now();
     }
 

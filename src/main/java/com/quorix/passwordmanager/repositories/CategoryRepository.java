@@ -62,6 +62,9 @@ public class CategoryRepository {
     }
 
     public Optional<Category> findByName(String name) {
+        if (name == null || name.isBlank()) {
+            return Optional.empty();
+        }
         String sql = "SELECT id, name, description, icon_name, is_default, created_at FROM categories WHERE LOWER(name) = LOWER(?)";
         try (Connection conn = db.openConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -79,6 +82,9 @@ public class CategoryRepository {
     }
 
     public Category create(String name, String description, String iconName, boolean isDefault) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Category name must not be blank.");
+        }
         String sql = """
                 INSERT INTO categories (name, description, icon_name, is_default, created_at)
                 VALUES (?, ?, ?, ?, ?)
@@ -106,13 +112,18 @@ public class CategoryRepository {
     }
 
     public void rename(long categoryId, String newName, String newDescription) {
+        if (newName == null || newName.isBlank()) {
+            throw new IllegalArgumentException("Category name must not be blank.");
+        }
         String sql = "UPDATE categories SET name = ?, description = ? WHERE id = ?";
         try (Connection conn = db.openConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setString(1, newName.trim());
             stmt.setString(2, newDescription == null ? "" : newDescription.trim());
             stmt.setLong(3, categoryId);
-            stmt.executeUpdate();
+            if (stmt.executeUpdate() == 0) {
+                throw new IllegalStateException("Category not found: " + categoryId);
+            }
         } catch (SQLException e) {
             throw new IllegalStateException("Failed to rename category: " + e.getMessage(), e);
         }
@@ -122,13 +133,17 @@ public class CategoryRepository {
      * Deletes a custom category and reassigns any credentials inside it to the fallback category ("Other").
      */
     public void deleteAndReassign(long categoryId, long fallbackCategoryId) {
+        if (categoryId == fallbackCategoryId) {
+            throw new IllegalArgumentException("Fallback category must differ from deleted category.");
+        }
         try (Connection conn = db.openConnection()) {
             conn.setAutoCommit(false);
             try {
-                String reassignSql = "UPDATE credentials SET category_id = ? WHERE category_id = ?";
+                String reassignSql = "UPDATE credentials SET category_id = ?, updated_at = ? WHERE category_id = ?";
                 try (PreparedStatement reassign = conn.prepareStatement(reassignSql)) {
                     reassign.setLong(1, fallbackCategoryId);
-                    reassign.setLong(2, categoryId);
+                    reassign.setString(2, Instant.now().toString());
+                    reassign.setLong(3, categoryId);
                     reassign.executeUpdate();
                 }
 

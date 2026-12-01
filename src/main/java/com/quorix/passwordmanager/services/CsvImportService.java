@@ -106,14 +106,29 @@ public class CsvImportService {
         for (Category c : categories) {
             categoryByName.put(c.getName().trim().toLowerCase(Locale.ROOT), c.getId());
         }
-        long fallbackCatId = categoryByName.getOrDefault("other", categories.get(0).getId());
+        long fallbackCatId;
+        if (categoryByName.containsKey("other")) {
+            fallbackCatId = categoryByName.get("other");
+        } else if (!categories.isEmpty()) {
+            fallbackCatId = categories.get(0).getId();
+        } else {
+            Category createdOther = vaultService.createCategory("Other", "Imported from CSV", "folder");
+            fallbackCatId = createdOther.getId();
+            categoryByName.put("other", fallbackCatId);
+        }
 
-        List<Credential> existing = skipDuplicates ? vaultService.listAllCredentials() : List.of();
+        java.util.Set<String> seenKeys = new java.util.HashSet<>();
+        if (skipDuplicates) {
+            for (Credential c : vaultService.listAllCredentials()) {
+                seenKeys.add(dedupKey(c.getWebsiteName(), c.getUsername(), c.getPassword()));
+            }
+        }
         int imported = 0;
         int duplicates = 0;
 
         for (ImportedEntry entry : preview.entries()) {
-            if (skipDuplicates && isDuplicate(existing, entry)) {
+            String dk = dedupKey(entry.websiteName(), entry.username(), entry.password());
+            if (skipDuplicates && !seenKeys.add(dk)) {
                 duplicates++;
                 continue;
             }
@@ -277,21 +292,12 @@ public class CsvImportService {
         return url.trim();
     }
 
-    private static boolean isDuplicate(List<Credential> existing, ImportedEntry entry) {
-        for (Credential c : existing) {
-            if (safeEq(c.getWebsiteName(), entry.websiteName())
-                    && safeEq(c.getUsername(), entry.username())
-                    && safeEq(c.getPassword(), entry.password())) {
-                return true;
-            }
-        }
-        return false;
+    private static String dedupKey(String websiteName, String username, String password) {
+        return norm(websiteName) + "\0" + norm(username) + "\0" + norm(password);
     }
 
-    private static boolean safeEq(String a, String b) {
-        String left = a == null ? "" : a.trim();
-        String right = b == null ? "" : b.trim();
-        return left.equals(right);
+    private static String norm(String s) {
+        return s == null ? "" : s.trim();
     }
 
     static List<List<String>> parseCsvRows(String text) {
@@ -314,7 +320,7 @@ public class CsvImportService {
                     field.append(ch);
                 }
             } else {
-                if (ch == '"') {
+                if (ch == '"' && field.isEmpty()) {
                     inQuotes = true;
                 } else if (ch == ',') {
                     currentRow.add(field.toString());

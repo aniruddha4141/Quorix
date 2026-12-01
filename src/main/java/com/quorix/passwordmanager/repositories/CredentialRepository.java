@@ -107,7 +107,9 @@ public class CredentialRepository {
             stmt.setInt(8, credential.isFavorite() ? 1 : 0);
             stmt.setString(9, updated.toString());
             stmt.setLong(10, credential.getId());
-            stmt.executeUpdate();
+            if (stmt.executeUpdate() == 0) {
+                throw new IllegalStateException("Credential not found: " + credential.getId());
+            }
             credential.setUpdatedAt(updated);
         } catch (SQLException e) {
             throw new IllegalStateException("Failed to update credential " + credential.getId(), e);

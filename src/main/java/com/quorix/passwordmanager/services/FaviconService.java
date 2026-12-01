@@ -55,6 +55,14 @@ public final class FaviconService {
             Map.entry("digitalocean", "digitalocean.com")
     );
 
+    private static final java.util.List<Map.Entry<String, String>> ORDERED_ISSUER_ENTRIES =
+            KNOWN_ISSUER_DOMAINS.entrySet().stream()
+                    .sorted((a, b) -> {
+                        int cmp = Integer.compare(b.getKey().length(), a.getKey().length());
+                        return cmp != 0 ? cmp : a.getKey().compareTo(b.getKey());
+                    })
+                    .toList();
+
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(3))
             .followRedirects(HttpClient.Redirect.NORMAL)
@@ -85,8 +93,12 @@ public final class FaviconService {
             }
         }
         String lower = trimmed.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
-        for (Map.Entry<String, String> entry : KNOWN_ISSUER_DOMAINS.entrySet()) {
-            if (lower.equals(entry.getKey()) || lower.contains(entry.getKey())) {
+        String exact = KNOWN_ISSUER_DOMAINS.get(lower);
+        if (exact != null) {
+            return exact;
+        }
+        for (Map.Entry<String, String> entry : ORDERED_ISSUER_ENTRIES) {
+            if (entry.getKey().length() >= 2 && lower.contains(entry.getKey())) {
                 return entry.getValue();
             }
         }
@@ -99,31 +111,37 @@ public final class FaviconService {
             return;
         }
         CompletableFuture<Optional<Image>> future = CACHE.computeIfAbsent(domain, FaviconService::fetchDomainLogo);
+        future.whenComplete((opt, err) -> {
+            if (err != null || opt == null || opt.isEmpty()) {
+                CACHE.remove(domain, future);
+            }
+        });
         future.thenAccept(opt -> opt.ifPresent(img -> Platform.runLater(() -> onLoadedOnFx.accept(img))));
     }
 
     private static CompletableFuture<Optional<Image>> fetchDomainLogo(String domain) {
-        return CompletableFuture.supplyAsync(() -> {
-            try {
-                String encoded = URLEncoder.encode(domain, StandardCharsets.UTF_8);
-                String url = "https://www.google.com/s2/favicons?domain=" + encoded + "&sz=64";
-                HttpRequest req = HttpRequest.newBuilder()
-                        .uri(URI.create(url))
-                        .timeout(Duration.ofSeconds(4))
-                        .header("User-Agent", "Quorix-Desktop")
-                        .GET()
-                        .build();
-                HttpResponse<byte[]> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofByteArray());
-                if (resp.statusCode() == 200 && resp.body() != null && resp.body().length > 100) {
-                    Image img = new Image(new ByteArrayInputStream(resp.body()));
-                    if (!img.isError() && img.getWidth() >= 16 && img.getHeight() >= 16) {
-                        return Optional.of(img);
-                    }
-                }
-            } catch (Exception ignored) {
-                // Offline, DNS failure, or timeout — silently keep monogram badge
-            }
-            return Optional.empty();
-        });
+        try {
+            String encoded = URLEncoder.encode(domain, StandardCharsets.UTF_8);
+            String url = "https://www.google.com/s2/favicons?domain=" + encoded + "&sz=64";
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .timeout(Duration.ofSeconds(4))
+                    .header("User-Agent", "Quorix-Desktop")
+                    .GET()
+                    .build();
+            return HTTP.sendAsync(req, HttpResponse.BodyHandlers.ofByteArray())
+                    .thenApply(resp -> {
+                        if (resp.statusCode() == 200 && resp.body() != null && resp.body().length > 100) {
+                            Image img = new Image(new ByteArrayInputStream(resp.body()));
+                            if (!img.isError() && img.getWidth() >= 16 && img.getHeight() >= 16) {
+                                return Optional.of(img);
+                            }
+                        }
+                        return Optional.<Image>empty();
+                    })
+                    .exceptionally(ex -> Optional.empty());
+        } catch (Exception ignored) {
+            return CompletableFuture.completedFuture(Optional.empty());
+        }
     }
 }

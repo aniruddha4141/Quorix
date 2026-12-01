@@ -111,9 +111,11 @@ public class PasswordDetailsController {
     }
 
     private void bindCredential() {
+        String siteTarget = (credential.getWebsiteUrl() != null && !credential.getWebsiteUrl().isBlank())
+                ? credential.getWebsiteUrl()
+                : credential.getWebsiteName();
         heroAvatarHolder.getChildren().setAll(
-                UiComponents.createSiteAvatar(credential.getInitials(), credential.getId(), true,
-                        credential.getWebsiteUrl().isBlank() ? credential.getWebsiteName() : credential.getWebsiteUrl()));
+                UiComponents.createSiteAvatar(credential.getInitials(), credential.getId(), true, siteTarget));
         siteNameLabel.setText(credential.getWebsiteName());
 
         updateFavoriteIcon();
@@ -237,6 +239,12 @@ public class PasswordDetailsController {
         }));
         totpTimeline.setCycleCount(Timeline.INDEFINITE);
         totpTimeline.play();
+        totpRow.sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (newScene == null && totpTimeline != null) {
+                totpTimeline.stop();
+                totpTimeline = null;
+            }
+        });
     }
 
     private void refreshTotpCode() {

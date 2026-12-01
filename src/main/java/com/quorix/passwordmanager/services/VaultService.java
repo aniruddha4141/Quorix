@@ -308,14 +308,20 @@ public class VaultService {
 
     public void updateCredential(long id, String websiteName, String websiteUrl, String username,
                                  String password, long categoryId, boolean favorite, String notes) {
-        updateCredential(id, websiteName, websiteUrl, username, password, categoryId, favorite, notes, "");
+        updateCredentialInternal(id, websiteName, websiteUrl, username, password, categoryId, favorite, notes, null, true);
     }
 
     public void updateCredential(long id, String websiteName, String websiteUrl, String username,
                                  String password, long categoryId, boolean favorite,
                                  String notes, String totpSecret) {
+        updateCredentialInternal(id, websiteName, websiteUrl, username, password, categoryId, favorite, notes, totpSecret, false);
+    }
+
+    private void updateCredentialInternal(long id, String websiteName, String websiteUrl, String username,
+                                          String password, long categoryId, boolean favorite,
+                                          String notes, String totpSecret, boolean preserveExistingTotp) {
         validateCredentialInputs(websiteName, username, password);
-        String normalizedTotp = TotpService.normalizeForStorage(totpSecret);
+        String normalizedTotp = preserveExistingTotp ? null : TotpService.normalizeForStorage(totpSecret);
         session.touch();
         Credential existing = credentialRepo.findById(id, session.requireKey())
                 .orElseThrow(() -> new IllegalArgumentException("Credential not found."));
@@ -326,7 +332,9 @@ public class VaultService {
         existing.setCategoryId(categoryId);
         existing.setFavorite(favorite);
         existing.setNotes(notes == null ? "" : notes.trim());
-        existing.setTotpSecret(normalizedTotp);
+        if (!preserveExistingTotp) {
+            existing.setTotpSecret(normalizedTotp);
+        }
         credentialRepo.update(existing, session.requireKey());
     }
 
@@ -349,6 +357,9 @@ public class VaultService {
     }
 
     public TotpEntry addTotpEntry(String issuer, String accountName, String secretOrUri) {
+        if (totpEntryRepo == null) {
+            throw new IllegalStateException("TOTP repository is not configured.");
+        }
         if (issuer == null || issuer.isBlank()) {
             throw new IllegalArgumentException("Service / issuer name is required.");
         }
@@ -362,6 +373,9 @@ public class VaultService {
     }
 
     public void updateTotpEntry(long id, String issuer, String accountName, String secretOrUri) {
+        if (totpEntryRepo == null) {
+            throw new IllegalStateException("TOTP repository is not configured.");
+        }
         if (issuer == null || issuer.isBlank()) {
             throw new IllegalArgumentException("Service / issuer name is required.");
         }
@@ -399,6 +413,11 @@ public class VaultService {
     public void renameCategory(long categoryId, String newName, String newDescription) {
         if (newName == null || newName.isBlank()) {
             throw new IllegalArgumentException("Category name is required.");
+        }
+        Category target = categoryRepo.findById(categoryId)
+                .orElseThrow(() -> new IllegalArgumentException("Category not found."));
+        if (target.isDefaultCategory()) {
+            throw new IllegalArgumentException("Default categories cannot be renamed.");
         }
         Optional<Category> conflict = categoryRepo.findByName(newName);
         if (conflict.isPresent() && conflict.get().getId() != categoryId) {
@@ -493,7 +512,7 @@ public class VaultService {
             return "";
         }
         String trimmed = rawUrl.trim();
-        if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
+        if (!trimmed.matches("(?i)^[a-z][a-z0-9+.-]*://.*")) {
             return "https://" + trimmed;
         }
         return trimmed;

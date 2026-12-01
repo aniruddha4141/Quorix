@@ -25,11 +25,12 @@ public class UpdateCheckService {
     public record UpdateInfo(String latestVersion, String releaseTitle, String releaseUrl) {
     }
 
-    private final ObjectMapper mapper = new ObjectMapper();
-    private final HttpClient httpClient = HttpClient.newBuilder()
+    private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(4))
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
+
+    private final ObjectMapper mapper = new ObjectMapper();
 
     private volatile UpdateInfo availableUpdate;
 
@@ -58,7 +59,7 @@ public class UpdateCheckService {
                 .GET()
                 .build();
 
-        HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> resp = HTTP_CLIENT.send(req, HttpResponse.BodyHandlers.ofString());
         if (resp.statusCode() != 200) {
             return Optional.empty();
         }
@@ -92,8 +93,16 @@ public class UpdateCheckService {
     }
 
     static int compareSemver(String left, String right) {
-        String[] a = stripSuffix(left).split("\\.");
-        String[] b = stripSuffix(right).split("\\.");
+        String lNoMeta = stripBuildMetadata(left);
+        String rNoMeta = stripBuildMetadata(right);
+
+        int lDash = lNoMeta.indexOf('-');
+        int rDash = rNoMeta.indexOf('-');
+        String lCore = lDash >= 0 ? lNoMeta.substring(0, lDash) : lNoMeta;
+        String rCore = rDash >= 0 ? rNoMeta.substring(0, rDash) : rNoMeta;
+
+        String[] a = lCore.split("\\.");
+        String[] b = rCore.split("\\.");
         int len = Math.max(a.length, b.length);
         for (int i = 0; i < len; i++) {
             int av = i < a.length ? parsePart(a[i]) : 0;
@@ -102,7 +111,57 @@ public class UpdateCheckService {
                 return Integer.compare(av, bv);
             }
         }
-        return 0;
+
+        String lPre = lDash >= 0 ? lNoMeta.substring(lDash + 1) : "";
+        String rPre = rDash >= 0 ? rNoMeta.substring(rDash + 1) : "";
+        if (lPre.isEmpty() && rPre.isEmpty()) {
+            return 0;
+        }
+        if (lPre.isEmpty()) {
+            return 1; // stable > pre-release
+        }
+        if (rPre.isEmpty()) {
+            return -1; // pre-release < stable
+        }
+        return comparePreRelease(lPre.split("\\."), rPre.split("\\."));
+    }
+
+    private static int comparePreRelease(String[] a, String[] b) {
+        int len = Math.min(a.length, b.length);
+        for (int i = 0; i < len; i++) {
+            String left = a[i];
+            String right = b[i];
+            boolean lNum = isNumeric(left);
+            boolean rNum = isNumeric(right);
+            if (lNum && rNum) {
+                int cmp = new java.math.BigInteger(left).compareTo(new java.math.BigInteger(right));
+                if (cmp != 0) {
+                    return cmp;
+                }
+            } else if (lNum) {
+                return -1; // numeric < non-numeric per SemVer 2.0.0
+            } else if (rNum) {
+                return 1;
+            } else {
+                int cmp = left.compareTo(right);
+                if (cmp != 0) {
+                    return cmp;
+                }
+            }
+        }
+        return Integer.compare(a.length, b.length);
+    }
+
+    private static boolean isNumeric(String s) {
+        if (s.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < s.length(); i++) {
+            if (!Character.isDigit(s.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static String stripPrefix(String v) {
@@ -110,9 +169,12 @@ public class UpdateCheckService {
         return (trimmed.startsWith("v") || trimmed.startsWith("V")) ? trimmed.substring(1) : trimmed;
     }
 
-    private static String stripSuffix(String v) {
-        int dash = v.indexOf('-');
-        return dash > 0 ? v.substring(0, dash) : v;
+    private static String stripBuildMetadata(String v) {
+        if (v == null) {
+            return "";
+        }
+        int plus = v.indexOf('+');
+        return plus >= 0 ? v.substring(0, plus) : v;
     }
 
     private static int parsePart(String part) {

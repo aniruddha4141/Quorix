@@ -11,9 +11,16 @@ import java.util.Map;
  */
 public final class CategoryAutoClassifier {
 
+    private static final Map<String, List<String>> PRIORITY_DOMAIN_RULES = new LinkedHashMap<>();
     private static final Map<String, List<String>> CATEGORY_RULES = new LinkedHashMap<>();
 
     static {
+        // Specific multi-segment/subdomain rules evaluated before generic brand keywords.
+        PRIORITY_DOMAIN_RULES.put("Work", List.of("aws.amazon", "console.aws", "cloud.google", "console.cloud"));
+        PRIORITY_DOMAIN_RULES.put("Entertainment", List.of("music.apple", "music.youtube", "xbox.live.com"));
+        PRIORITY_DOMAIN_RULES.put("Email", List.of("mail.google", "zoho.com/mail", "icloud.com/mail"));
+        PRIORITY_DOMAIN_RULES.put("Shopping", List.of("apple.com/shop"));
+
         // Order matters: more specific categories (Banking, Email) are checked before broad Work/Shopping/Social.
         CATEGORY_RULES.put("Banking", List.of(
                 "paypal", "stripe", "wise.com", "revolut", "venmo", "cash.app",
@@ -87,22 +94,28 @@ public final class CategoryAutoClassifier {
         if (haystack.isBlank()) {
             return "Other";
         }
-        for (Map.Entry<String, List<String>> entry : CATEGORY_RULES.entrySet()) {
+        String specificMatch = matchRuleSet(haystack, PRIORITY_DOMAIN_RULES);
+        if (specificMatch != null) {
+            return specificMatch;
+        }
+        String generalMatch = matchRuleSet(haystack, CATEGORY_RULES);
+        return generalMatch != null ? generalMatch : "Other";
+    }
+
+    private static String matchRuleSet(String haystack, Map<String, List<String>> rules) {
+        for (Map.Entry<String, List<String>> entry : rules.entrySet()) {
             for (String keyword : entry.getValue()) {
                 if (matchesKeyword(haystack, keyword)) {
                     return entry.getKey();
                 }
             }
         }
-        return "Other";
+        return null;
     }
 
     private static boolean matchesKeyword(String haystack, String keyword) {
         int idx = haystack.indexOf(keyword);
         while (idx >= 0) {
-            if (keyword.length() > 6 && !keyword.contains(".")) {
-                return true;
-            }
             boolean leftBoundary = idx == 0 || isBoundaryChar(haystack.charAt(idx - 1));
             int end = idx + keyword.length();
             boolean rightBoundary = end == haystack.length() || isBoundaryChar(haystack.charAt(end));

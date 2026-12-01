@@ -164,25 +164,28 @@ public class DashboardController {
                 c.getInitials(), c.getId(), false,
                 c.getWebsiteUrl().isBlank() ? c.getWebsiteName() : c.getWebsiteUrl());
             VBox textCol = new VBox(2);
+            textCol.setMinWidth(0);
+            HBox.setHgrow(textCol, Priority.ALWAYS);
             Label site = new Label(c.getWebsiteName());
             site.getStyleClass().add("title-md");
+            site.setMinWidth(0);
             Label user = new Label(c.getUsername().isBlank() ? c.getDisplayDomain() : c.getUsername());
             user.getStyleClass().add("body-sm");
+            user.setMinWidth(0);
             textCol.getChildren().addAll(site, user);
 
-            Region spacer = new Region();
-            HBox.setHgrow(spacer, Priority.ALWAYS);
-
-            row.getChildren().addAll(avatar, textCol, spacer);
+            row.getChildren().addAll(avatar, textCol);
 
             if (showRelativeTime) {
                 Label time = new Label(DateFormatter.formatRelative(
                         c.getLastAccessedAt() != null ? c.getLastAccessedAt() : c.getUpdatedAt()));
                 time.getStyleClass().add("body-sm");
+                time.setMinWidth(Region.USE_PREF_SIZE);
                 row.getChildren().add(time);
             } else {
                 Label catPill = new Label(c.getCategoryName() != null ? c.getCategoryName() : "Other");
                 catPill.getStyleClass().add("pill-badge");
+                catPill.setMinWidth(Region.USE_PREF_SIZE);
                 row.getChildren().add(catPill);
             }
 

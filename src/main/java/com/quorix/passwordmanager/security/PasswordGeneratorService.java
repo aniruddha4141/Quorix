@@ -2,6 +2,7 @@ package com.quorix.passwordmanager.security;
 
 import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -60,33 +61,41 @@ public class PasswordGeneratorService {
 
         StringBuilder pool = new StringBuilder();
         char[] result = new char[length];
-        int index = 0;
+        try {
+            int index = 0;
 
-        // Guarantee at least one character from each enabled class
-        for (String set : activeSets) {
-            pool.append(set);
-            if (index < length) {
-                result[index++] = set.charAt(secureRandom.nextInt(set.length()));
+            // Guarantee at least one character from each enabled class
+            for (String set : activeSets) {
+                pool.append(set);
+                if (index < length) {
+                    result[index++] = set.charAt(secureRandom.nextInt(set.length()));
+                }
             }
-        }
 
-        String combinedPool = pool.toString();
-        while (index < length) {
-            result[index++] = combinedPool.charAt(secureRandom.nextInt(combinedPool.length()));
-        }
+            String combinedPool = pool.toString();
+            while (index < length) {
+                result[index++] = combinedPool.charAt(secureRandom.nextInt(combinedPool.length()));
+            }
 
-        // Unbiased Fisher-Yates shuffle
-        for (int i = result.length - 1; i > 0; i--) {
-            int j = secureRandom.nextInt(i + 1);
-            char tmp = result[i];
-            result[i] = result[j];
-            result[j] = tmp;
-        }
+            // Unbiased Fisher-Yates shuffle
+            for (int i = result.length - 1; i > 0; i--) {
+                int j = secureRandom.nextInt(i + 1);
+                char tmp = result[i];
+                result[i] = result[j];
+                result[j] = tmp;
+            }
 
-        return new String(result);
+            return new String(result);
+        } finally {
+            Arrays.fill(result, '\0');
+        }
     }
 
     public double calculatePoolEntropyBits(Options options) {
+        if (options == null) {
+            options = Options.defaults();
+        }
+        int length = Math.max(8, Math.min(128, options.length()));
         int poolSize = 0;
         if (options.includeUppercase()) {
             poolSize += filterAmbiguous(UPPER, options.excludeAmbiguous()).length();
@@ -103,7 +112,7 @@ public class PasswordGeneratorService {
         if (poolSize <= 1) {
             return 0.0;
         }
-        double bits = options.length() * (Math.log(poolSize) / Math.log(2));
+        double bits = length * (Math.log(poolSize) / Math.log(2));
         return Math.round(bits * 10.0) / 10.0;
     }
 

@@ -8,6 +8,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Locale;
 
 /**
@@ -102,7 +103,8 @@ public final class TotpService {
             return false;
         }
         try {
-            parse(secretOrUri);
+            TotpSpec spec = parse(secretOrUri);
+            Arrays.fill(spec.keyBytes(), (byte) 0);
             return true;
         } catch (RuntimeException e) {
             return false;
@@ -114,7 +116,8 @@ public final class TotpService {
             return "";
         }
         String trimmed = secretOrUri.trim();
-        parse(trimmed);
+        TotpSpec spec = parse(trimmed);
+        Arrays.fill(spec.keyBytes(), (byte) 0);
         if (trimmed.toLowerCase(Locale.ROOT).startsWith("otpauth://")) {
             return trimmed;
         }
@@ -123,13 +126,17 @@ public final class TotpService {
 
     public static TotpSnapshot generate(String secretOrUri, Instant now) {
         TotpSpec spec = parse(secretOrUri);
-        long epochSeconds = (now != null ? now : Instant.now()).getEpochSecond();
-        long counter = Math.floorDiv(epochSeconds, spec.periodSeconds());
-        int elapsed = (int) Math.floorMod(epochSeconds, spec.periodSeconds());
-        int remaining = spec.periodSeconds() - elapsed;
-        double fraction = remaining / (double) spec.periodSeconds();
-        String code = computeHotp(spec.keyBytes(), counter, spec.algorithm(), spec.digits());
-        return new TotpSnapshot(code, spec.periodSeconds(), remaining, fraction);
+        try {
+            long epochSeconds = (now != null ? now : Instant.now()).getEpochSecond();
+            long counter = Math.floorDiv(epochSeconds, spec.periodSeconds());
+            int elapsed = (int) Math.floorMod(epochSeconds, spec.periodSeconds());
+            int remaining = spec.periodSeconds() - elapsed;
+            double fraction = remaining / (double) spec.periodSeconds();
+            String code = computeHotp(spec.keyBytes(), counter, spec.algorithm(), spec.digits());
+            return new TotpSnapshot(code, spec.periodSeconds(), remaining, fraction);
+        } finally {
+            Arrays.fill(spec.keyBytes(), (byte) 0);
+        }
     }
 
     private static String computeHotp(byte[] key, long counter, String algorithm, int digits) {

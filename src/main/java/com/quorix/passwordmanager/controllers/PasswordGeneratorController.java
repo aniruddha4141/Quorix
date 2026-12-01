@@ -6,7 +6,9 @@ import com.quorix.passwordmanager.security.PasswordGeneratorService.Options;
 import com.quorix.passwordmanager.security.PasswordStrengthAnalyzer;
 import com.quorix.passwordmanager.utilities.IconFactory;
 import com.quorix.passwordmanager.utilities.UiComponents;
+import javafx.event.EventTarget;
 import javafx.fxml.FXML;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
@@ -49,6 +51,8 @@ public class PasswordGeneratorController {
     private NavigationManager navigation;
     private AppContext context;
     private final List<Region> strengthSegments = new ArrayList<>();
+    private int lastLength = -1;
+    private boolean revertingCheckBox;
 
     public void init(NavigationManager navigation, AppContext context) {
         this.navigation = navigation;
@@ -71,8 +75,14 @@ public class PasswordGeneratorController {
 
         strengthBarHost.getChildren().setAll(UiComponents.createStrengthBarRow(strengthSegments));
 
+        lastLength = (int) Math.round(lengthSlider.getValue());
+        lengthValueLabel.setText(Integer.toString(lastLength));
         lengthSlider.valueProperty().addListener((obs, oldV, newV) -> {
             int len = (int) Math.round(newV.doubleValue());
+            if (len == lastLength) {
+                return;
+            }
+            lastLength = len;
             lengthValueLabel.setText(Integer.toString(len));
             regenerate();
         });
@@ -88,18 +98,39 @@ public class PasswordGeneratorController {
 
     private void bindRowToggle(HBox row, CheckBox check, boolean enforceAtLeastOne) {
         row.setOnMouseClicked(e -> {
-            if (e.getTarget() != check) {
+            if (!isTargetInside(e.getTarget(), check)) {
                 check.setSelected(!check.isSelected());
             }
         });
         check.selectedProperty().addListener((obs, wasSelected, isNowSelected) -> {
+            if (revertingCheckBox) {
+                return;
+            }
             if (enforceAtLeastOne && !isNowSelected && countActiveCharSets() == 0) {
-                check.setSelected(true);
+                revertingCheckBox = true;
+                try {
+                    check.setSelected(true);
+                } finally {
+                    revertingCheckBox = false;
+                }
                 navigation.showToast("At least one character type must remain enabled", true);
                 return;
             }
             regenerate();
         });
+    }
+
+    private static boolean isTargetInside(EventTarget target, Node container) {
+        if (!(target instanceof Node node)) {
+            return false;
+        }
+        while (node != null) {
+            if (node == container) {
+                return true;
+            }
+            node = node.getParent();
+        }
+        return false;
     }
 
     private int countActiveCharSets() {

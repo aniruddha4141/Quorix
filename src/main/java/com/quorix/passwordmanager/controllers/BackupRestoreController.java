@@ -266,6 +266,8 @@ public class BackupRestoreController {
         replaceRadio.setWrapText(true);
         replaceRadio.setStyle("-fx-text-fill: -pv-error;");
 
+        Label errLbl = createErrorLabel();
+
         HBox footer = new HBox(10);
         footer.setAlignment(Pos.CENTER_RIGHT);
         Button cancel = new Button("Cancel");
@@ -275,15 +277,19 @@ public class BackupRestoreController {
         restoreBtn.getStyleClass().add("btn-primary");
         restoreBtn.setOnAction(e -> {
             RestoreMode mode = replaceRadio.isSelected() ? RestoreMode.REPLACE : RestoreMode.MERGE;
-            int restored = context.getBackupService().restoreBackup(payload, mode);
-            navigation.closeModal();
-            navigation.refreshSidebarStats();
-            refreshStatusCard();
-            navigation.showToast("Restored " + restored + " credential(s) into vault", false);
+            try {
+                int restored = context.getBackupService().restoreBackup(payload, mode);
+                navigation.closeModal();
+                navigation.refreshSidebarStats();
+                refreshStatusCard();
+                navigation.showToast("Restored " + restored + " credential(s) into vault", false);
+            } catch (Exception ex) {
+                showModalError(errLbl, ex, "Failed to restore backup.");
+            }
         });
         footer.getChildren().addAll(cancel, restoreBtn);
 
-        modal.getChildren().addAll(header, summary, new VBox(10, mergeRadio, replaceRadio), footer);
+        modal.getChildren().addAll(header, summary, new VBox(10, mergeRadio, replaceRadio), errLbl, footer);
         navigation.showModal(modal);
     }
 
@@ -340,6 +346,8 @@ public class BackupRestoreController {
         warnLbl.setWrapText(true);
         warnBox.getChildren().addAll(IconFactory.createThemed("warning", 16, "-pv-warning"), warnLbl);
 
+        Label errLbl = createErrorLabel();
+
         HBox footer = new HBox(10);
         footer.setAlignment(Pos.CENTER_RIGHT);
         Button cancel = new Button("Cancel");
@@ -348,17 +356,38 @@ public class BackupRestoreController {
         Button confirmBtn = new Button("Import " + preview.entries().size() + " Credentials");
         confirmBtn.getStyleClass().add("btn-primary");
         confirmBtn.setOnAction(e -> {
-            ImportResult result = context.getCsvImportService().importPreview(preview, skipDuplicatesCheck.isSelected());
-            navigation.closeModal();
-            navigation.refreshSidebarStats();
-            refreshStatusCard();
-            String msg = "Imported " + result.importedCount() + " credential(s)"
-                    + (result.skippedDuplicates() > 0 ? " (" + result.skippedDuplicates() + " duplicate(s) skipped)" : "");
-            navigation.showToast(msg, false);
+            try {
+                ImportResult result = context.getCsvImportService().importPreview(preview, skipDuplicatesCheck.isSelected());
+                navigation.closeModal();
+                navigation.refreshSidebarStats();
+                refreshStatusCard();
+                String msg = "Imported " + result.importedCount() + " credential(s)"
+                        + (result.skippedDuplicates() > 0 ? " (" + result.skippedDuplicates() + " duplicate(s) skipped)" : "");
+                navigation.showToast(msg, false);
+            } catch (Exception ex) {
+                showModalError(errLbl, ex, "Failed to import CSV credentials.");
+            }
         });
         footer.getChildren().addAll(cancel, confirmBtn);
 
-        modal.getChildren().addAll(header, summary, skipDuplicatesCheck, warnBox, footer);
+        modal.getChildren().addAll(header, summary, skipDuplicatesCheck, warnBox, errLbl, footer);
         navigation.showModal(modal);
+    }
+
+    private static Label createErrorLabel() {
+        Label errLbl = new Label();
+        errLbl.getStyleClass().addAll("body-sm", "text-error");
+        errLbl.setWrapText(true);
+        errLbl.setVisible(false);
+        errLbl.setManaged(false);
+        return errLbl;
+    }
+
+    private void showModalError(Label errLbl, Exception ex, String fallback) {
+        String msg = (ex.getMessage() == null || ex.getMessage().isBlank()) ? fallback : ex.getMessage();
+        errLbl.setText(msg);
+        errLbl.setVisible(true);
+        errLbl.setManaged(true);
+        navigation.showToast(msg, true);
     }
 }

@@ -169,7 +169,8 @@
     -fx-background-color: -pv-surface-container;
 }
 
-.nav-item-active {
+.nav-item-active,
+.nav-item-active:hover {
     -fx-background-color: -pv-primary-tint;
     -fx-border-color: -pv-primary-tint-border;
     -fx-border-width: 1px;
@@ -241,7 +242,7 @@
     -fx-min-height: 38px;
 }
 
-.search-box:focused-within {
+.search-box.search-box-focused {
     -fx-border-color: -pv-primary;
 }
 
@@ -402,7 +403,8 @@
     -fx-background-color: -pv-surface-high;
 }
 
-.filter-pill-active {
+.filter-pill-active,
+.filter-pill-active:hover {
     -fx-background-color: -pv-primary-container;
     -fx-border-color: -pv-primary-container;
     -fx-text-fill: -pv-on-primary-container;
@@ -533,7 +535,7 @@
     -fx-alignment: center-left;
 }
 
-.input-group:focused-within {
+.input-group.input-group-focused {
     -fx-border-color: -pv-primary;
 }
 

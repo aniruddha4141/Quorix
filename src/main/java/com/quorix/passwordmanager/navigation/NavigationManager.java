@@ -18,6 +18,7 @@ import com.quorix.passwordmanager.controllers.SettingsController;
 import com.quorix.passwordmanager.controllers.UnlockVaultController;
 import com.quorix.passwordmanager.controllers.WelcomeSetupController;
 import javafx.animation.FadeTransition;
+import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -32,6 +33,7 @@ import javafx.util.Duration;
 import java.io.IOException;
 import java.net.URL;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 /**
  * Coordinates scene switching, FXML view loading, theme application, modals, and toasts.
@@ -42,6 +44,7 @@ public class NavigationManager {
     private AppContext context;
     private final StackPane rootContainer;
     private final Scene scene;
+    private final Consumer<AppSettings> settingsListener = this::onSettingsChanged;
 
     private AppShellController shellController;
     private Parent shellRoot;
@@ -56,7 +59,7 @@ public class NavigationManager {
         this.scene = new Scene(rootContainer, initWidth, initHeight);
 
         applyTheme(context.getSettingsService().getSettings().getTheme());
-        context.getSettingsService().addListener(this::onSettingsChanged);
+        context.getSettingsService().addListener(settingsListener);
 
         // Global Ctrl+K shortcut to focus search bar when unlocked
         scene.getAccelerators().put(
@@ -89,10 +92,13 @@ public class NavigationManager {
         if (newContext == null || newContext == this.context) {
             return;
         }
+        this.context.getSettingsService().removeListener(settingsListener);
         this.context.getClipboardService().clearImmediately();
         this.context.getVaultSession().lock();
+        this.shellController = null;
+        this.shellRoot = null;
         this.context = newContext;
-        this.context.getSettingsService().addListener(this::onSettingsChanged);
+        this.context.getSettingsService().addListener(settingsListener);
         applyTheme(this.context.getSettingsService().getSettings().getTheme());
     }
 
@@ -105,9 +111,16 @@ public class NavigationManager {
     }
 
     private void onSettingsChanged(AppSettings settings) {
-        applyTheme(settings.getTheme());
-        if (shellController != null && context.getVaultSession().isUnlocked()) {
-            shellController.refreshStatusFooter();
+        Runnable apply = () -> {
+            applyTheme(settings != null ? settings.getTheme() : AppTheme.QUORIX_DARK);
+            if (shellController != null && context.getVaultSession().isUnlocked()) {
+                shellController.refreshStatusFooter();
+            }
+        };
+        if (Platform.isFxApplicationThread()) {
+            apply.run();
+        } else {
+            Platform.runLater(apply);
         }
     }
 
