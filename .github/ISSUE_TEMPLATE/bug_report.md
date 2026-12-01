@@ -21,7 +21,7 @@ What you expected to happen.
 ## Environment
 - **OS**: (e.g., Windows 11 23H2)
 - **Java version**: (e.g., OpenJDK 21)
-- **Quorix version**: (e.g., 2.4.0)
+- **Quorix version**: (e.g., 2.5.1)
 - **Active theme**: (Quorix Dark / Daylight Porcelain / Emerald Cipher / Nordic Frost)
 
 ## Screenshots or logs
