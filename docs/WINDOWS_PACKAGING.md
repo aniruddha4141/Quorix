@@ -20,7 +20,7 @@ From the repository root:
 mvn clean package
 ```
 
-This produces `target\quorix-2.4.0.jar` containing all application classes, resources, JavaFX Windows native libraries, SQLite JDBC, and Jackson dependencies.
+This produces `target\quorix-2.5.1.jar` containing all application classes, resources, JavaFX Windows native libraries, SQLite JDBC, and Jackson dependencies.
 
 ---
 
@@ -30,7 +30,7 @@ This produces `target\quorix-2.4.0.jar` containing all application classes, reso
 
 ```powershell
 New-Item -ItemType Directory -Force -Path dist-input | Out-Null
-Copy-Item target\quorix-2.4.0.jar dist-input\ -Force
+Copy-Item target\quorix-2.5.1.jar dist-input\ -Force
 ```
 
 ---
@@ -43,11 +43,11 @@ Generates `dist\Quorix\Quorix.exe` with an embedded runtime (no WiX required):
 jpackage `
   --type app-image `
   --name "Quorix" `
-  --app-version "2.4.0" `
+  --app-version "2.5.1" `
   --vendor "Quorix" `
   --description "Quorix – Desktop Password Manager" `
   --input dist-input `
-  --main-jar quorix-2.4.0.jar `
+  --main-jar quorix-2.5.1.jar `
   --main-class com.quorix.passwordmanager.QuorixLauncher `
   --dest dist
 ```
@@ -62,11 +62,11 @@ Requires WiX Toolset installed:
 jpackage `
   --type exe `
   --name "Quorix" `
-  --app-version "2.4.0" `
+  --app-version "2.5.1" `
   --vendor "Quorix" `
   --description "Quorix – Desktop Password Manager" `
   --input dist-input `
-  --main-jar quorix-2.4.0.jar `
+  --main-jar quorix-2.5.1.jar `
   --main-class com.quorix.passwordmanager.QuorixLauncher `
   --win-dir-chooser `
   --win-menu `
@@ -84,13 +84,13 @@ Installed builds store encrypted vault data in `%USERPROFILE%\.quorix\quorix.db`
 
 ## 5. Quorix-Themed Windows Setup Wizard (`Setup.exe`)
 
-Quorix also includes a native `.NET 4.8` WPF installer (`installer\QuorixSetup\SetupProgram.cs`) styled with the **Quorix Dark** palette. It embeds the `jpackage` portable archive (`Quorix-2.4.0-windows-x64.zip`), presents the Terms of Service & MIT License, configures Desktop/Start Menu shortcuts, and registers Windows Installed Apps uninstall support.
+Quorix also includes a native `.NET 4.8` WPF installer (`installer\QuorixSetup\SetupProgram.cs`) styled with the **Quorix Dark** palette. It embeds the `jpackage` portable archive (`Quorix-2.5.1-windows-x64.zip`), presents the Terms of Service & MIT License, configures Desktop/Start Menu shortcuts, and registers Windows Installed Apps uninstall support.
 
 <div align="center">
   <img src="images/setup-installer.png" alt="Quorix Windows Installer Wizard" width="760" />
 </div>
 
-To rebuild `Release\Setup.exe` after creating `Release\Quorix-2.4.0-windows-x64.zip`:
+To rebuild `Release\Setup.exe` after creating `Release\Quorix-2.5.1-windows-x64.zip`:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\installer\QuorixSetup\build-setup.ps1

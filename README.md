@@ -30,18 +30,19 @@ Its UI is built from the Quorix design system in native JavaFX layouts, FXML tem
 
 ## Features
 
-- **Welcome & Setup Wizard**: 3-step vault creation with owner identifier, Master Password strength & entropy meter, optional hint, zero-knowledge acknowledgement, and initial security preferences.
-- **Lock & Unlock Vault**: Authenticated unlock with password visibility toggle, locked item counter, password hint modal, vault reset option, and automatic inactivity/minimize locking.
-- **Dashboard**: Real-time SQLite-backed KPIs (total accounts, favorites, weak passwords, reused passwords), Security Health Score banner, and recently accessed / recently added lists.
-- **All Passwords**: Live search (`Ctrl+K`), category filter pills, sorting (`Recently updated`, `Name A–Z`, `Security status`), List & Grid views, favorite pinning, copy, inspect, edit, and delete confirmation.
+- **Welcome & Setup Wizard**: 3-step vault creation with owner name, Master Password strength & entropy meter, optional hint, zero-knowledge acknowledgement, and initial security preferences.
+- **Lock & Unlock Vault**: Authenticated unlock with **Windows Hello / DPAPI Quick Unlock**, multi-user vault profile switcher, password visibility toggle, locked item counter, password hint modal, vault reset option, and automatic inactivity/minimize locking.
+- **Dashboard**: Real-time SQLite-backed KPIs (total accounts, favorites, weak passwords, reused passwords), Security Health Score banner, and recently accessed / recently added lists with website favicons.
+- **All Passwords**: Fast cached search (`Ctrl+K`), incremental batch rendering for large vaults, category filter pills, sorting (`Recently updated`, `Name A–Z`, `Security status`), List & Grid views, one-click **Auto-Sort**, favorite pinning, copy, inspect, edit, and delete confirmation.
+- **2FA Authenticator**: Dedicated live TOTP code workspace with 30-second countdown rings, instant copy, add/edit/delete management, and **Direct QR Code Importer** (`.png`/`.jpg` or clipboard screenshot paste), **Google Authenticator** (`otpauth-migration://`), **`otpauth://totp/...`**, **Aegis**, **2FAS**, and **CSV/JSON** import.
 - **Favorites**: Dedicated 3-column action card view with strength indicators and one-click copy.
-- **Categories**: 7 default categories (`Work`, `Banking`, `Email`, `Social Media`, `Shopping`, `Entertainment`, `Other`) plus custom folder creation, renaming, and safe deletion with automatic reassignment.
-- **Add / Edit Password**: Encrypted fields, visibility toggle, inline `SecureRandom` password generator, live strength bar, and validation.
-- **Password Details**: Masked/revealed password display, copy username, copy password with auto-clear clipboard timer, notes, and timestamps.
+- **Categories**: 7 default categories (`Work`, `Banking`, `Email`, `Social Media`, `Shopping`, `Entertainment`, `Other`), offline **Auto-Sort Passwords** classifier, plus custom folder creation, renaming, and safe deletion with automatic reassignment.
+- **Add / Edit Password**: Encrypted fields, optional encrypted TOTP 2FA secret, visibility toggle, inline `SecureRandom` password generator, live strength bar, and validation.
+- **Password Details**: Masked/revealed password display, live TOTP 2FA code & countdown ring, copy username, copy password with auto-clear clipboard timer, notes, and timestamps.
 - **Password Generator**: `SecureRandom`-backed generator (8–64 characters), uppercase/lowercase/numbers/symbols toggles, ambiguous character exclusion (`0, O, I, l, 1`), live entropy bits, and direct credential creation.
-- **Security Audit**: 100% local scan flagging weak passwords, reused passwords, and duplicate domain/username entries with direct remediation actions.
-- **Settings**: Instant runtime switching across all **4 themes**, auto-lock timeout, clipboard auto-clear timer, lock-on-minimize toggle, Master Password change (atomic DEK re-wrapping), and application diagnostics.
-- **Backup & Restore**: Export and import versioned `.quorixvault` archives sealed with AES-256-GCM, with integrity validation and `Merge` / `Replace` restore modes.
+- **Security Audit**: 100% local scan flagging weak passwords, reused passwords, and duplicate domain/username entries with direct remediation and **Skip Audit** controls (individual, multi-select, or Skip All).
+- **Settings**: Instant runtime switching across all **4 themes**, Windows Hello Quick Unlock, auto-lock timeout, clipboard auto-clear timer, lock-on-minimize toggle, Master Password change (atomic DEK re-wrapping), GitHub Release update notifier, and application diagnostics.
+- **Backup & Restore**: Export and import versioned `.quorixvault` archives sealed with AES-256-GCM (`Merge` / `Replace` restore modes), plus CSV import from **Google Passwords**, **Chrome**, **Edge**, **Firefox**, **Bitwarden**, **1Password**, **LastPass**, **Dashlane**, **Proton Pass**, **Apple Passwords**, and **KeePassXC** with automatic category detection.
 
 ---
 
@@ -51,31 +52,41 @@ Its UI is built from the Quorix design system in native JavaFX layouts, FXML tem
   <tr>
     <td align="center" width="50%">
       <img src="docs/images/all-passwords.png" alt="All Passwords" width="100%" /><br/>
-      <sub><b>All Passwords</b> — Search, category filters, sorting &amp; quick actions</sub>
+      <sub><b>All Passwords</b> — Search, category filters, website logos, sorting &amp; quick actions</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/images/password-generator.png" alt="Password Generator" width="100%" /><br/>
-      <sub><b>Password Generator</b> — <code>SecureRandom</code> generator &amp; live entropy meter</sub>
+      <img src="docs/images/authenticator-2fa.png" alt="2FA Authenticator" width="100%" /><br/>
+      <sub><b>2FA Authenticator</b> — Live TOTP codes, countdown rings &amp; QR/app importer</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/images/security-audit.png" alt="Security Audit" width="100%" /><br/>
-      <sub><b>Security Audit</b> — Local detection of weak &amp; reused credentials</sub>
+      <img src="docs/images/password-generator.png" alt="Password Generator" width="100%" /><br/>
+      <sub><b>Password Generator</b> — <code>SecureRandom</code> generator &amp; live entropy meter</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/images/settings-themes.png" alt="Settings and Themes" width="100%" /><br/>
-      <sub><b>Settings</b> — Live theme switcher, auto-lock &amp; clipboard clearing</sub>
+      <img src="docs/images/security-audit.png" alt="Security Audit" width="100%" /><br/>
+      <sub><b>Security Audit</b> — Weak/reused detection &amp; Skip Audit controls</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
       <img src="docs/images/backup-restore.png" alt="Backup and Restore" width="100%" /><br/>
-      <sub><b>Backup &amp; Restore</b> — Encrypted <code>.quorixvault</code> export &amp; validation</sub>
+      <sub><b>Backup &amp; Restore</b> — Encrypted <code>.quorixvault</code> &amp; CSV imports</sub>
     </td>
     <td align="center" width="50%">
+      <img src="docs/images/settings-themes.png" alt="Settings and Themes" width="100%" /><br/>
+      <sub><b>Settings</b> — Live theme switcher, Windows Hello &amp; security controls</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
       <img src="docs/images/unlock-vault.png" alt="Unlock Vault" width="100%" /><br/>
-      <sub><b>Vault Lock Screen</b> — AES-256-GCM unlock with hint &amp; vault status</sub>
+      <sub><b>Vault Lock Screen</b> — AES-256-GCM unlock with Windows Hello &amp; profile switcher</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/images/setup-installer.png" alt="Windows Installer" width="100%" /><br/>
+      <sub><b>Windows Installer</b> — Quorix-themed <code>Setup.exe</code> wizard</sub>
     </td>
   </tr>
 </table>
@@ -137,12 +148,12 @@ mvn javafx:run
 ### Build & Run Shaded JAR
 ```bash
 mvn clean package
-java -jar target/quorix-2.4.0.jar
+java -jar target/quorix-2.5.1.jar
 ```
 On Windows, you can also run [`run-quorix.bat`](run-quorix.bat).  
 To override the SQLite database location (defaults to `%USERPROFILE%\.quorix\quorix.db`):
 ```bash
-java -Dquorix.db.path=./quorix.db -jar target/quorix-2.4.0.jar
+java -Dquorix.db.path=./quorix.db -jar target/quorix-2.5.1.jar
 ```
 
 ---
