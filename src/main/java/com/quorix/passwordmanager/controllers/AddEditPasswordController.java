@@ -7,6 +7,7 @@ import com.quorix.passwordmanager.navigation.AppRoute;
 import com.quorix.passwordmanager.navigation.NavigationManager;
 import com.quorix.passwordmanager.security.PasswordGeneratorService;
 import com.quorix.passwordmanager.security.PasswordStrengthAnalyzer;
+import com.quorix.passwordmanager.security.TotpService;
 import com.quorix.passwordmanager.utilities.IconFactory;
 import com.quorix.passwordmanager.utilities.UiComponents;
 import javafx.fxml.FXML;
@@ -51,6 +52,9 @@ public class AddEditPasswordController {
     @FXML private HBox favoriteBox;
     @FXML private StackPane favStarIconHolder;
     @FXML private CheckBox favoriteCheck;
+    @FXML private StackPane totpIconHolder;
+    @FXML private TextField totpSecretField;
+    @FXML private Label totpPreviewLabel;
     @FXML private TextArea notesArea;
 
     @FXML private HBox errorBanner;
@@ -92,6 +96,7 @@ public class AddEditPasswordController {
         websiteUrlField.setText(existing.getWebsiteUrl());
         usernameField.setText(existing.getUsername());
         passwordField.setText(existing.getPassword());
+        totpSecretField.setText(existing.getTotpSecret() != null ? existing.getTotpSecret() : "");
         notesArea.setText(existing.getNotes());
         favoriteCheck.setSelected(existing.isFavorite());
 
@@ -109,7 +114,10 @@ public class AddEditPasswordController {
         userIconHolder.getChildren().setAll(IconFactory.createThemed("alternate_email", 18, "-pv-outline"));
         keyIconHolder.getChildren().setAll(IconFactory.createThemed("key", 18, "-pv-outline"));
         favStarIconHolder.getChildren().setAll(IconFactory.createThemed("star", 18, "-pv-warning"));
+        totpIconHolder.getChildren().setAll(IconFactory.createThemed("verified_user", 18, "-pv-outline"));
         errorIconHolder.getChildren().setAll(IconFactory.createThemed("warning", 16, "-pv-error"));
+
+        totpSecretField.textProperty().addListener((obs, o, n) -> updateTotpPreview(n));
 
         togglePwBtn.setGraphic(IconFactory.createThemed("visibility", 18, "-pv-text-muted"));
         togglePwBtn.setOnAction(e -> togglePassword());
@@ -178,6 +186,23 @@ public class AddEditPasswordController {
         UiComponents.updateStrengthSegments(strengthSegments, strengthFeedbackLabel, assessment);
     }
 
+    private void updateTotpPreview(String raw) {
+        totpPreviewLabel.getStyleClass().removeAll("text-error", "text-success");
+        if (raw == null || raw.isBlank()) {
+            totpPreviewLabel.setText("Leave blank if 2FA is not enabled for this account");
+            return;
+        }
+        try {
+            TotpService.TotpSnapshot snap = TotpService.generate(raw, java.time.Instant.now());
+            totpPreviewLabel.getStyleClass().add("text-success");
+            totpPreviewLabel.setText("Valid TOTP secret · Current code: " + snap.formattedCode()
+                    + " (" + snap.remainingSeconds() + "s)");
+        } catch (Exception ex) {
+            totpPreviewLabel.getStyleClass().add("text-error");
+            totpPreviewLabel.setText(ex.getMessage());
+        }
+    }
+
     private void saveCredential() {
         errorBanner.setVisible(false);
         errorBanner.setManaged(false);
@@ -194,7 +219,8 @@ public class AddEditPasswordController {
                         passwordField.getText(),
                         selectedCat.getId(),
                         favoriteCheck.isSelected(),
-                        notesArea.getText()
+                        notesArea.getText(),
+                        totpSecretField.getText()
                 );
                 navigation.refreshSidebarStats();
                 navigation.openPasswordDetails(created.getId());
@@ -208,7 +234,8 @@ public class AddEditPasswordController {
                         passwordField.getText(),
                         selectedCat.getId(),
                         favoriteCheck.isSelected(),
-                        notesArea.getText()
+                        notesArea.getText(),
+                        totpSecretField.getText()
                 );
                 navigation.refreshSidebarStats();
                 navigation.openPasswordDetails(editingCredentialId);

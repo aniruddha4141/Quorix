@@ -13,6 +13,7 @@ public class Credential {
     private String username;
     private String password;
     private String notes;
+    private String totpSecret;
     private long categoryId;
     private String categoryName;
     private boolean favorite;
@@ -86,6 +87,18 @@ public class Credential {
 
     public void setNotes(String notes) {
         this.notes = notes;
+    }
+
+    public String getTotpSecret() {
+        return totpSecret;
+    }
+
+    public void setTotpSecret(String totpSecret) {
+        this.totpSecret = totpSecret;
+    }
+
+    public boolean hasTotp() {
+        return totpSecret != null && !totpSecret.isBlank();
     }
 
     public long getCategoryId() {

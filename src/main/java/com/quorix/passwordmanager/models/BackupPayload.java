@@ -114,6 +114,7 @@ public class BackupPayload {
         private String username;
         private String password;
         private String notes;
+        private String totpSecret;
         private String categoryName;
         private boolean favorite;
         private Instant createdAt;
@@ -161,6 +162,14 @@ public class BackupPayload {
 
         public void setNotes(String notes) {
             this.notes = notes;
+        }
+
+        public String getTotpSecret() {
+            return totpSecret;
+        }
+
+        public void setTotpSecret(String totpSecret) {
+            this.totpSecret = totpSecret;
         }
 
         public String getCategoryName() {

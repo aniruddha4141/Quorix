@@ -160,6 +160,7 @@ public class BackupService {
             bc.setUsername(c.getUsername());
             bc.setPassword(c.getPassword());
             bc.setNotes(c.getNotes());
+            bc.setTotpSecret(c.getTotpSecret());
             bc.setCategoryName(c.getCategoryName());
             bc.setFavorite(c.isFavorite());
             bc.setCreatedAt(c.getCreatedAt());
@@ -291,9 +292,9 @@ public class BackupService {
                 String insertSql = """
                         INSERT INTO credentials (
                             encrypted_website_name, encrypted_website_url, encrypted_username,
-                            encrypted_password, encrypted_notes, category_id, is_favorite,
-                            created_at, updated_at, last_accessed_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            encrypted_password, encrypted_notes, encrypted_totp_secret,
+                            category_id, is_favorite, created_at, updated_at, last_accessed_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """;
 
                 try (PreparedStatement insert = conn.prepareStatement(insertSql)) {
@@ -317,11 +318,12 @@ public class BackupService {
                         insert.setString(3, crypto.encrypt(bc.getUsername(), dek, "cred:username"));
                         insert.setString(4, crypto.encrypt(bc.getPassword(), dek, "cred:password"));
                         insert.setString(5, crypto.encrypt(bc.getNotes(), dek, "cred:notes"));
-                        insert.setLong(6, catId);
-                        insert.setInt(7, bc.isFavorite() ? 1 : 0);
-                        insert.setString(8, created.toString());
-                        insert.setString(9, updated.toString());
-                        insert.setString(10, bc.getLastAccessedAt() != null ? bc.getLastAccessedAt().toString() : null);
+                        insert.setString(6, crypto.encrypt(bc.getTotpSecret() != null ? bc.getTotpSecret() : "", dek, "cred:totp_secret"));
+                        insert.setLong(7, catId);
+                        insert.setInt(8, bc.isFavorite() ? 1 : 0);
+                        insert.setString(9, created.toString());
+                        insert.setString(10, updated.toString());
+                        insert.setString(11, bc.getLastAccessedAt() != null ? bc.getLastAccessedAt().toString() : null);
                         insert.addBatch();
                         restoredCount++;
                     }

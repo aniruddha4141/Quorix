@@ -21,7 +21,7 @@
                     <StackPane fx:id="brandIconContainer" styleClass="brand-icon-box"/>
                     <VBox spacing="1">
                         <Label text="Quorix" styleClass="title-lg"/>
-                        <Label fx:id="vaultSubtitleLabel" text="Vault v2.4" styleClass="body-sm"/>
+                        <Label fx:id="vaultSubtitleLabel" text="Vault v2.5" styleClass="body-sm"/>
                     </VBox>
                 </HBox>
 

@@ -3,6 +3,8 @@ package com.quorix.passwordmanager.controllers;
 import com.quorix.passwordmanager.configuration.AppContext;
 import com.quorix.passwordmanager.configuration.AppSettings;
 import com.quorix.passwordmanager.configuration.AppTheme;
+import com.quorix.passwordmanager.configuration.VaultProfileManager;
+import com.quorix.passwordmanager.configuration.VaultProfileManager.VaultProfile;
 import com.quorix.passwordmanager.navigation.AppRoute;
 import com.quorix.passwordmanager.navigation.NavigationManager;
 import com.quorix.passwordmanager.security.PasswordStrengthAnalyzer;
@@ -76,11 +78,17 @@ public class WelcomeSetupController {
     private AppContext context;
     private final List<Region> strengthSegments = new ArrayList<>();
     private boolean pwVisible = false;
+    private boolean creatingAdditionalProfile = false;
     private int currentStep = 1;
 
     public void init(NavigationManager navigation, AppContext context) {
+        init(navigation, context, false);
+    }
+
+    public void init(NavigationManager navigation, AppContext context, boolean creatingAdditionalProfile) {
         this.navigation = navigation;
         this.context = context;
+        this.creatingAdditionalProfile = creatingAdditionalProfile;
 
         brandIconBox.getChildren().setAll(IconFactory.createThemed("shield_lock", 24, "-pv-on-primary-container"));
         warningIconHolder.getChildren().setAll(IconFactory.createThemed("gpp_maybe", 20, "-pv-warning"));
@@ -113,8 +121,12 @@ public class WelcomeSetupController {
         clipboardCombo.setValue("30 seconds");
 
         boolean vaultExists = context.getVaultService().isVaultInitialized();
-        unlockLinkBtn.setVisible(vaultExists);
-        unlockLinkBtn.setManaged(vaultExists);
+        boolean showBackToExisting = creatingAdditionalProfile || vaultExists;
+        unlockLinkBtn.setVisible(showBackToExisting);
+        unlockLinkBtn.setManaged(showBackToExisting);
+        if (creatingAdditionalProfile) {
+            unlockLinkBtn.setText("Back to existing vaults");
+        }
         unlockLinkBtn.setOnAction(e -> navigation.showUnlockVault());
 
         backBtn.setOnAction(e -> handleBack());
@@ -180,9 +192,9 @@ public class WelcomeSetupController {
     }
 
     private boolean validateStep2() {
-        String email = ownerEmailField.getText() == null ? "" : ownerEmailField.getText().trim();
-        if (email.isEmpty()) {
-            showError("Please enter a vault owner email or identifier.");
+        String ownerName = ownerEmailField.getText() == null ? "" : ownerEmailField.getText().trim();
+        if (ownerName.isEmpty()) {
+            showError("Please enter your name.");
             return false;
         }
         String pw = masterPwField.getText();
@@ -204,15 +216,30 @@ public class WelcomeSetupController {
 
     private void createVaultAndEnter() {
         char[] passwordChars = masterPwField.getText().toCharArray();
+        String ownerName = ownerEmailField.getText() == null ? "" : ownerEmailField.getText().trim();
         try {
-            AppSettings settings = context.getSettingsService().getSettings();
+            VaultProfileManager profileManager = context.getProfileManager();
+            AppContext targetContext = context;
+
+            if (creatingAdditionalProfile && profileManager != null) {
+                VaultProfile newProfile = profileManager.createNewProfile(ownerName);
+                targetContext = new AppContext(java.nio.file.Path.of(newProfile.getDbPath()), profileManager);
+            }
+
+            AppSettings settings = targetContext.getSettingsService().getSettings();
             settings.setTheme(themeCombo.getValue() != null ? themeCombo.getValue() : AppTheme.QUORIX_DARK);
             settings.setAutoLockMinutes(parseMinutes(autoLockCombo.getValue()));
             settings.setClipboardClearSeconds(parseSeconds(clipboardCombo.getValue()));
             settings.setLockOnMinimize(lockOnMinimizeCheck.isSelected());
-            context.getSettingsService().save(settings);
+            targetContext.getSettingsService().save(settings);
 
-            context.getVaultService().createVault(ownerEmailField.getText(), passwordChars, hintField.getText());
+            targetContext.getVaultService().createVault(ownerName, passwordChars, hintField.getText());
+            if (!creatingAdditionalProfile && profileManager != null) {
+                profileManager.registerOrUpdateProfile(ownerName, targetContext.getDatabaseManager().getDatabasePath());
+            }
+            if (targetContext != context) {
+                navigation.switchContext(targetContext);
+            }
             navigation.navigateTo(AppRoute.DASHBOARD);
         } catch (Exception ex) {
             showError(ex.getMessage());

@@ -1,6 +1,9 @@
 package com.quorix.passwordmanager.controllers;
 
 import com.quorix.passwordmanager.configuration.AppContext;
+import com.quorix.passwordmanager.configuration.AppSettings;
+import com.quorix.passwordmanager.configuration.VaultProfileManager;
+import com.quorix.passwordmanager.configuration.VaultProfileManager.VaultProfile;
 import com.quorix.passwordmanager.models.VaultConfig;
 import com.quorix.passwordmanager.navigation.AppRoute;
 import com.quorix.passwordmanager.navigation.NavigationManager;
@@ -11,6 +14,7 @@ import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
@@ -30,6 +34,9 @@ public class UnlockVaultController {
 
     @FXML private StackPane lockBrandIconBox;
     @FXML private Label ownerEmailLabel;
+    @FXML private HBox profileSwitcherBox;
+    @FXML private ComboBox<VaultProfile> profileCombo;
+    @FXML private Button newUserBtn;
     @FXML private Label itemCountLabel;
     @FXML private StackPane keyIconHolder;
     @FXML private PasswordField passwordField;
@@ -39,6 +46,7 @@ public class UnlockVaultController {
     @FXML private StackPane errorIconHolder;
     @FXML private Label errorLabel;
     @FXML private Button unlockBtn;
+    @FXML private Button quickUnlockBtn;
     @FXML private Button forgotBtn;
     @FXML private Button exitBtn;
     @FXML private StackPane modalOverlay;
@@ -62,6 +70,19 @@ public class UnlockVaultController {
         unlockBtn.setGraphicTextGap(8);
         unlockBtn.setOnAction(e -> attemptUnlock());
 
+        AppSettings settings = context.getSettingsService().getSettings();
+        boolean canQuickUnlock = settings.isQuickUnlockEnabled()
+                && settings.getDpapiWrappedDek() != null
+                && !settings.getDpapiWrappedDek().isBlank()
+                && context.getWindowsHelloService().isSupportedPlatform();
+        quickUnlockBtn.setVisible(canQuickUnlock);
+        quickUnlockBtn.setManaged(canQuickUnlock);
+        if (canQuickUnlock) {
+            quickUnlockBtn.setGraphic(IconFactory.createThemed("verified_user", 18, "-pv-primary"));
+            quickUnlockBtn.setGraphicTextGap(8);
+            quickUnlockBtn.setOnAction(e -> attemptQuickUnlock(settings.getDpapiWrappedDek()));
+        }
+
         exitBtn.setGraphic(IconFactory.createThemed("power_settings_new", 16, "-pv-text-muted"));
         exitBtn.setGraphicTextGap(6);
         exitBtn.setContentDisplay(ContentDisplay.LEFT);
@@ -80,6 +101,8 @@ public class UnlockVaultController {
         int count = context.getVaultService().getCredentialCountLockedSafe();
         itemCountLabel.setText(count + (count == 1 ? " item" : " items"));
 
+        setupProfileSwitcher(config);
+
         modalOverlay.setOnMouseClicked(e -> {
             if (e.getTarget() == modalOverlay) {
                 closeModal();
@@ -87,6 +110,44 @@ public class UnlockVaultController {
         });
 
         Platform.runLater(() -> passwordField.requestFocus());
+    }
+
+    private void setupProfileSwitcher(VaultConfig config) {
+        VaultProfileManager profileManager = context.getProfileManager();
+        if (profileManager == null) {
+            profileSwitcherBox.setVisible(false);
+            profileSwitcherBox.setManaged(false);
+            return;
+        }
+        String currentOwner = config != null ? config.getOwnerEmail() : "Quorix User";
+        profileManager.registerOrUpdateProfile(currentOwner, context.getDatabaseManager().getDatabasePath());
+
+        java.util.List<VaultProfile> profiles = profileManager.listProfiles();
+        profileSwitcherBox.setVisible(true);
+        profileSwitcherBox.setManaged(true);
+        profileCombo.getItems().setAll(profiles);
+        profileManager.getActiveProfile().ifPresent(active ->
+                profiles.stream()
+                        .filter(p -> p.getId().equals(active.getId()))
+                        .findFirst()
+                        .ifPresent(profileCombo::setValue));
+
+        profileCombo.setOnAction(e -> {
+            VaultProfile selected = profileCombo.getValue();
+            if (selected == null) {
+                return;
+            }
+            java.nio.file.Path selectedPath = java.nio.file.Path.of(selected.getDbPath()).toAbsolutePath();
+            java.nio.file.Path currentPath = context.getDatabaseManager().getDatabasePath().toAbsolutePath();
+            if (!selectedPath.equals(currentPath)) {
+                profileManager.setActiveProfile(selected.getId());
+                AppContext nextCtx = new AppContext(selectedPath, profileManager);
+                navigation.switchContext(nextCtx);
+                navigation.showUnlockVault();
+            }
+        });
+
+        newUserBtn.setOnAction(e -> navigation.showWelcomeSetup(true));
     }
 
     private void togglePassword() {
@@ -118,6 +179,30 @@ public class UnlockVaultController {
         } finally {
             Arrays.fill(chars, '\0');
         }
+    }
+
+    private void attemptQuickUnlock(String dpapiWrappedDek) {
+        hideError();
+        quickUnlockBtn.setDisable(true);
+        unlockBtn.setDisable(true);
+        quickUnlockBtn.setText("Waiting for Windows Hello...");
+
+        Thread worker = new Thread(() -> {
+            try {
+                context.getVaultService().unlockWithQuickUnlock(
+                        context.getWindowsHelloService(), dpapiWrappedDek);
+                Platform.runLater(() -> navigation.navigateTo(AppRoute.DASHBOARD));
+            } catch (Exception ex) {
+                Platform.runLater(() -> {
+                    quickUnlockBtn.setDisable(false);
+                    unlockBtn.setDisable(false);
+                    quickUnlockBtn.setText("Unlock with Windows Hello");
+                    showError(ex.getMessage());
+                });
+            }
+        }, "quorix-hello-unlock");
+        worker.setDaemon(true);
+        worker.start();
     }
 
     private void showForgotModal() {
@@ -202,6 +287,17 @@ public class UnlockVaultController {
         confirm.setOnAction(e -> {
             context.getVaultService().resetVaultCompletely();
             closeModal();
+            VaultProfileManager pm = context.getProfileManager();
+            if (pm != null) {
+                pm.removeProfileByDbPath(context.getDatabaseManager().getDatabasePath());
+                java.util.Optional<VaultProfile> next = pm.getActiveProfile();
+                if (next.isPresent()) {
+                    AppContext nextCtx = new AppContext(java.nio.file.Path.of(next.get().getDbPath()), pm);
+                    navigation.switchContext(nextCtx);
+                    navigation.showUnlockVault();
+                    return;
+                }
+            }
             navigation.showWelcomeSetup();
         });
         footer.getChildren().addAll(cancel, confirm);

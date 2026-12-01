@@ -38,7 +38,7 @@ import java.util.Objects;
 public class NavigationManager {
 
     private final Stage primaryStage;
-    private final AppContext context;
+    private AppContext context;
     private final StackPane rootContainer;
     private final Scene scene;
 
@@ -81,6 +81,17 @@ public class NavigationManager {
         return context;
     }
 
+    public void switchContext(AppContext newContext) {
+        if (newContext == null || newContext == this.context) {
+            return;
+        }
+        this.context.getClipboardService().clearImmediately();
+        this.context.getVaultSession().lock();
+        this.context = newContext;
+        this.context.getSettingsService().addListener(this::onSettingsChanged);
+        applyTheme(this.context.getSettingsService().getSettings().getTheme());
+    }
+
     public void applyTheme(AppTheme theme) {
         AppTheme effective = theme != null ? theme : AppTheme.QUORIX_DARK;
         scene.getStylesheets().clear();
@@ -105,10 +116,14 @@ public class NavigationManager {
     }
 
     public void showWelcomeSetup() {
+        showWelcomeSetup(false);
+    }
+
+    public void showWelcomeSetup(boolean creatingAdditionalProfile) {
         shellController = null;
         shellRoot = null;
         LoadedView<WelcomeSetupController> loaded = loadFxml("/views/WelcomeSetup.fxml");
-        loaded.controller().init(this, context);
+        loaded.controller().init(this, context, creatingAdditionalProfile);
         setRootContent(loaded.root());
     }
 

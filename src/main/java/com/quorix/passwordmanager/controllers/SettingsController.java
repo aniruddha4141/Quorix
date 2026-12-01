@@ -7,9 +7,11 @@ import com.quorix.passwordmanager.configuration.AppTheme;
 import com.quorix.passwordmanager.navigation.AppRoute;
 import com.quorix.passwordmanager.navigation.NavigationManager;
 import com.quorix.passwordmanager.security.PasswordStrengthAnalyzer;
+import com.quorix.passwordmanager.services.UpdateCheckService.UpdateInfo;
 import com.quorix.passwordmanager.utilities.DateFormatter;
 import com.quorix.passwordmanager.utilities.IconFactory;
 import com.quorix.passwordmanager.utilities.UiComponents;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -49,11 +51,18 @@ public class SettingsController {
     @FXML private ComboBox<String> clipboardCombo;
     @FXML private HBox lockMinimizeRow;
     @FXML private CheckBox lockOnMinimizeCheck;
+    @FXML private HBox quickUnlockRow;
+    @FXML private Label quickUnlockDescLabel;
+    @FXML private CheckBox quickUnlockCheck;
     @FXML private Button changeMasterPwBtn;
     @FXML private Label lastBackupInfoLabel;
     @FXML private Button manageBackupsBtn;
     @FXML private Label appVersionLabel;
     @FXML private Label dbPathLabel;
+    @FXML private HBox checkUpdatesRow;
+    @FXML private Label updateStatusLabel;
+    @FXML private CheckBox checkUpdatesCheck;
+    @FXML private Button checkUpdatesBtn;
 
     private NavigationManager navigation;
     private AppContext context;
@@ -105,6 +114,9 @@ public class SettingsController {
             context.getSettingsService().save(current);
         });
 
+        setupQuickUnlockPreference(settings);
+        setupUpdatePreferences(settings);
+
         changeMasterPwBtn.setOnAction(e -> openChangeMasterPasswordModal());
         manageBackupsBtn.setOnAction(e -> navigation.navigateTo(AppRoute.BACKUP_RESTORE));
 
@@ -116,6 +128,78 @@ public class SettingsController {
 
         appVersionLabel.setText(AppPaths.APP_NAME + " – Desktop Password Manager v" + AppPaths.APP_VERSION);
         dbPathLabel.setText(context.getDatabaseManager().getDatabasePath().toString());
+    }
+
+    private void setupQuickUnlockPreference(AppSettings settings) {
+        boolean supported = context.getWindowsHelloService().isSupportedPlatform();
+        quickUnlockCheck.setDisable(!supported);
+        quickUnlockCheck.setSelected(supported && settings.isQuickUnlockEnabled());
+        if (!supported) {
+            quickUnlockDescLabel.setText("Windows Hello / DPAPI Quick Unlock is only available on Windows.");
+            return;
+        }
+        quickUnlockRow.setOnMouseClicked(e -> {
+            if (e.getTarget() != quickUnlockCheck) {
+                quickUnlockCheck.setSelected(!quickUnlockCheck.isSelected());
+            }
+        });
+        quickUnlockCheck.selectedProperty().addListener((obs, oldVal, newVal) -> {
+            AppSettings current = context.getSettingsService().getSettings();
+            if (Boolean.TRUE.equals(newVal)) {
+                try {
+                    String wrapped = context.getWindowsHelloService()
+                            .protectDek(context.getVaultSession().requireKey());
+                    current.setQuickUnlockEnabled(true);
+                    current.setDpapiWrappedDek(wrapped);
+                    context.getSettingsService().save(current);
+                    navigation.showToast("Windows Hello / Quick Unlock enabled", false);
+                } catch (Exception ex) {
+                    quickUnlockCheck.setSelected(false);
+                    navigation.showToast("Unable to enable Quick Unlock: " + ex.getMessage(), true);
+                }
+            } else {
+                current.setQuickUnlockEnabled(false);
+                current.setDpapiWrappedDek("");
+                context.getSettingsService().save(current);
+                navigation.showToast("Windows Hello / Quick Unlock disabled", false);
+            }
+        });
+    }
+
+    private void setupUpdatePreferences(AppSettings settings) {
+        checkUpdatesCheck.setSelected(settings.isCheckForUpdates());
+        checkUpdatesRow.setOnMouseClicked(e -> {
+            if (e.getTarget() != checkUpdatesCheck && e.getTarget() != checkUpdatesBtn) {
+                checkUpdatesCheck.setSelected(!checkUpdatesCheck.isSelected());
+            }
+        });
+        checkUpdatesCheck.selectedProperty().addListener((obs, oldVal, newVal) -> {
+            AppSettings current = context.getSettingsService().getSettings();
+            current.setCheckForUpdates(Boolean.TRUE.equals(newVal));
+            context.getSettingsService().save(current);
+        });
+
+        context.getUpdateCheckService().getAvailableUpdate().ifPresent(info ->
+                updateStatusLabel.setText("Update available: Quorix v" + info.latestVersion()
+                        + " (open Notifications to download)"));
+
+        checkUpdatesBtn.setOnAction(e -> {
+            checkUpdatesBtn.setDisable(true);
+            updateStatusLabel.setText("Checking GitHub Releases...");
+            context.getUpdateCheckService().checkForUpdatesAsync().thenAccept(opt ->
+                    Platform.runLater(() -> {
+                        checkUpdatesBtn.setDisable(false);
+                        if (opt.isPresent()) {
+                            UpdateInfo info = opt.get();
+                            updateStatusLabel.setText("Update available: Quorix v" + info.latestVersion());
+                            navigation.refreshSidebarStats();
+                            navigation.showToast("New version available: Quorix v" + info.latestVersion(), false);
+                        } else {
+                            updateStatusLabel.setText("You are up to date (v" + AppPaths.APP_VERSION + ")");
+                            navigation.showToast("Quorix v" + AppPaths.APP_VERSION + " is up to date", false);
+                        }
+                    }));
+        });
     }
 
     private void selectTheme(AppTheme theme) {

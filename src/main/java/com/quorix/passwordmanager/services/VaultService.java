@@ -9,6 +9,7 @@ import com.quorix.passwordmanager.repositories.VaultConfigRepository;
 import com.quorix.passwordmanager.security.CryptoException;
 import com.quorix.passwordmanager.security.CryptoService;
 import com.quorix.passwordmanager.security.PasswordStrengthAnalyzer;
+import com.quorix.passwordmanager.security.TotpService;
 import com.quorix.passwordmanager.security.VaultSession;
 
 import javax.crypto.SecretKey;
@@ -85,7 +86,7 @@ public class VaultService {
         if (vaultRepo.vaultExists()) {
             throw new IllegalStateException("A vault already exists on this machine.");
         }
-        String cleanEmail = (ownerEmail == null || ownerEmail.isBlank()) ? "vault@quorix.local" : ownerEmail.trim();
+        String cleanOwner = (ownerEmail == null || ownerEmail.isBlank()) ? "Quorix User" : ownerEmail.trim();
         if (masterPassword == null || masterPassword.length < 8) {
             throw new IllegalArgumentException("Master password must be at least 8 characters.");
         }
@@ -97,7 +98,7 @@ public class VaultService {
             String wrappedDek = crypto.wrapDataKey(dek, kek);
             Instant now = Instant.now();
             VaultConfig config = new VaultConfig(
-                    cleanEmail,
+                    cleanOwner,
                     passwordHint == null ? "" : passwordHint.trim(),
                     CryptoService.KDF_ALGORITHM,
                     CryptoService.DEFAULT_PBKDF2_ITERATIONS,
@@ -132,6 +133,17 @@ public class VaultService {
         } finally {
             CryptoService.wipeSecretKey(kek);
         }
+    }
+
+    /**
+     * Unlocks the vault using a DEK previously unwrapped by Windows DPAPI + Windows Hello.
+     */
+    public void unlockWithQuickUnlock(com.quorix.passwordmanager.security.WindowsHelloService helloService,
+                                      String dpapiWrappedDek) {
+        VaultConfig config = vaultRepo.find()
+                .orElseThrow(() -> new IllegalStateException("No vault has been created yet."));
+        SecretKey dek = helloService.verifyAndUnprotectDek(dpapiWrappedDek);
+        session.unlock(dek, config.getOwnerEmail(), config.getPasswordHint());
     }
 
     /**
@@ -256,7 +268,14 @@ public class VaultService {
 
     public Credential addCredential(String websiteName, String websiteUrl, String username,
                                     String password, long categoryId, boolean favorite, String notes) {
+        return addCredential(websiteName, websiteUrl, username, password, categoryId, favorite, notes, "");
+    }
+
+    public Credential addCredential(String websiteName, String websiteUrl, String username,
+                                    String password, long categoryId, boolean favorite,
+                                    String notes, String totpSecret) {
         validateCredentialInputs(websiteName, username, password);
+        String normalizedTotp = TotpService.normalizeForStorage(totpSecret);
         session.touch();
         Credential credential = new Credential();
         credential.setWebsiteName(websiteName.trim());
@@ -266,6 +285,7 @@ public class VaultService {
         credential.setCategoryId(categoryId);
         credential.setFavorite(favorite);
         credential.setNotes(notes == null ? "" : notes.trim());
+        credential.setTotpSecret(normalizedTotp);
 
         Credential saved = credentialRepo.insert(credential, session.requireKey());
         categoryRepo.findById(categoryId).ifPresent(cat -> saved.setCategoryName(cat.getName()));
@@ -274,7 +294,14 @@ public class VaultService {
 
     public void updateCredential(long id, String websiteName, String websiteUrl, String username,
                                  String password, long categoryId, boolean favorite, String notes) {
+        updateCredential(id, websiteName, websiteUrl, username, password, categoryId, favorite, notes, "");
+    }
+
+    public void updateCredential(long id, String websiteName, String websiteUrl, String username,
+                                 String password, long categoryId, boolean favorite,
+                                 String notes, String totpSecret) {
         validateCredentialInputs(websiteName, username, password);
+        String normalizedTotp = TotpService.normalizeForStorage(totpSecret);
         session.touch();
         Credential existing = credentialRepo.findById(id, session.requireKey())
                 .orElseThrow(() -> new IllegalArgumentException("Credential not found."));
@@ -285,6 +312,7 @@ public class VaultService {
         existing.setCategoryId(categoryId);
         existing.setFavorite(favorite);
         existing.setNotes(notes == null ? "" : notes.trim());
+        existing.setTotpSecret(normalizedTotp);
         credentialRepo.update(existing, session.requireKey());
     }
 

@@ -38,8 +38,9 @@ public class QuorixApplication extends Application {
 
         // Lock on minimize preference
         primaryStage.iconifiedProperty().addListener((obs, wasMin, isMin) -> {
-            if (isMin && appContext.getVaultSession().isUnlocked()) {
-                AppSettings settings = appContext.getSettingsService().getSettings();
+            AppContext activeCtx = navigationManager.getContext();
+            if (isMin && activeCtx.getVaultSession().isUnlocked()) {
+                AppSettings settings = activeCtx.getSettingsService().getSettings();
                 if (settings.isLockOnMinimize()) {
                     navigationManager.lockAndShowUnlock();
                 }
@@ -56,22 +57,24 @@ public class QuorixApplication extends Application {
         if (autoLockMonitor != null) {
             autoLockMonitor.stop();
         }
-        if (appContext != null) {
-            appContext.getClipboardService().clearImmediately();
-            appContext.getVaultSession().lock();
+        AppContext activeCtx = navigationManager != null ? navigationManager.getContext() : appContext;
+        if (activeCtx != null) {
+            activeCtx.getClipboardService().clearImmediately();
+            activeCtx.getVaultSession().lock();
         }
     }
 
     private void startAutoLockMonitor() {
         autoLockMonitor = new Timeline(new KeyFrame(Duration.seconds(10), e -> {
-            if (!appContext.getVaultSession().isUnlocked()) {
+            AppContext activeCtx = navigationManager != null ? navigationManager.getContext() : appContext;
+            if (activeCtx == null || !activeCtx.getVaultSession().isUnlocked()) {
                 return;
             }
-            int timeoutMinutes = appContext.getSettingsService().getSettings().getAutoLockMinutes();
+            int timeoutMinutes = activeCtx.getSettingsService().getSettings().getAutoLockMinutes();
             if (timeoutMinutes <= 0) {
                 return;
             }
-            Instant lastActivity = appContext.getVaultSession().getLastActivityAt();
+            Instant lastActivity = activeCtx.getVaultSession().getLastActivityAt();
             if (lastActivity != null) {
                 long elapsedSeconds = java.time.Duration.between(lastActivity, Instant.now()).toSeconds();
                 if (elapsedSeconds >= timeoutMinutes * 60L) {

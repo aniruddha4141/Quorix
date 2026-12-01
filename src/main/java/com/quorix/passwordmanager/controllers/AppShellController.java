@@ -6,9 +6,11 @@ import com.quorix.passwordmanager.models.AuditReport;
 import com.quorix.passwordmanager.models.Credential;
 import com.quorix.passwordmanager.navigation.AppRoute;
 import com.quorix.passwordmanager.navigation.NavigationManager;
+import com.quorix.passwordmanager.services.UpdateCheckService.UpdateInfo;
 import com.quorix.passwordmanager.utilities.IconFactory;
 import javafx.animation.FadeTransition;
 import javafx.animation.PauseTransition;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -108,6 +110,19 @@ public class AppShellController {
         refreshOwnerHeader();
         refreshStatusFooter();
         refreshSidebarStats();
+
+        if (context.getSettingsService().getSettings().isCheckForUpdates()) {
+            context.getUpdateCheckService().checkForUpdatesAsync().thenAccept(opt -> {
+                if (opt.isPresent()) {
+                    UpdateInfo info = opt.get();
+                    Platform.runLater(() -> {
+                        refreshSidebarStats();
+                        showToast("Update available: Quorix v" + info.latestVersion()
+                                + " (open Notifications to download)", false);
+                    });
+                }
+            });
+        }
     }
 
     private Label setupNavButton(Button btn, String iconName, String title, String initialBadge, AppRoute route) {
@@ -194,7 +209,9 @@ public class AppShellController {
         auditBadge.setText(Integer.toString(issueCount));
         auditBadge.setVisible(issueCount > 0);
         auditBadge.setManaged(issueCount > 0);
-        notificationDot.setVisible(issueCount > 0 || context.getSettingsService().getSettings().getLastBackupAt() == null);
+        notificationDot.setVisible(issueCount > 0
+                || context.getSettingsService().getSettings().getLastBackupAt() == null
+                || context.getUpdateCheckService().getAvailableUpdate().isPresent());
     }
 
     public void refreshStatusFooter() {
@@ -203,7 +220,7 @@ public class AppShellController {
         String lockDesc = lockMins > 0 ? "Auto-lock " + lockMins + "m" : "Auto-lock Off";
         autoLockFooterLabel.setText("AES-256-GCM · " + lockDesc);
         vaultSubtitleLabel.setText(settings.getTheme() == com.quorix.passwordmanager.configuration.AppTheme.QUORIX_DARK
-                ? "Vault v2.4"
+                ? "Vault v2.5"
                 : settings.getTheme().getDisplayName());
     }
 
@@ -298,6 +315,15 @@ public class AppShellController {
         VBox items = new VBox(10);
         List<HBox> alerts = new ArrayList<>();
 
+        context.getUpdateCheckService().getAvailableUpdate().ifPresent(update ->
+                alerts.add(buildAlertItem("system_update", "-pv-primary",
+                        "Quorix v" + update.latestVersion() + " is available",
+                        "Click to open the GitHub Release page and download the latest version.",
+                        () -> {
+                            closeModal();
+                            openUrlInBrowser(update.releaseUrl());
+                        })));
+
         if (report.getWeakCount() > 0) {
             alerts.add(buildAlertItem("gpp_bad", "-pv-error",
                     report.getWeakCount() + " weak password(s) detected",
@@ -342,6 +368,18 @@ public class AppShellController {
 
         card.getChildren().addAll(header, items);
         showModal(card);
+    }
+
+    private void openUrlInBrowser(String url) {
+        try {
+            if (java.awt.Desktop.isDesktopSupported()) {
+                java.awt.Desktop.getDesktop().browse(java.net.URI.create(url));
+                return;
+            }
+        } catch (Exception ignored) {
+        }
+        context.getClipboardService().copyText(url, false, 0);
+        showToast("Release URL copied to clipboard", false);
     }
 
     private HBox buildAlertItem(String icon, String colorToken, String titleText, String descText, Runnable onClick) {

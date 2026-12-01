@@ -5,12 +5,15 @@ import com.quorix.passwordmanager.configuration.AppSettings;
 import com.quorix.passwordmanager.models.BackupPayload;
 import com.quorix.passwordmanager.navigation.NavigationManager;
 import com.quorix.passwordmanager.services.BackupService.RestoreMode;
+import com.quorix.passwordmanager.services.CsvImportService.CsvImportPreview;
+import com.quorix.passwordmanager.services.CsvImportService.ImportResult;
 import com.quorix.passwordmanager.utilities.DateFormatter;
 import com.quorix.passwordmanager.utilities.IconFactory;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.RadioButton;
@@ -36,8 +39,10 @@ public class BackupRestoreController {
     @FXML private Label lastBackupDetailLabel;
     @FXML private StackPane exportIconBox;
     @FXML private StackPane importIconBox;
+    @FXML private StackPane csvImportIconBox;
     @FXML private Button exportBtn;
     @FXML private Button importBtn;
+    @FXML private Button importCsvBtn;
 
     private NavigationManager navigation;
     private AppContext context;
@@ -49,6 +54,7 @@ public class BackupRestoreController {
         statusIconBox.getChildren().setAll(IconFactory.createThemed("verified_user", 22, "-pv-on-success-container"));
         exportIconBox.getChildren().setAll(IconFactory.createThemed("download", 22, "-pv-primary"));
         importIconBox.getChildren().setAll(IconFactory.createThemed("upload_file", 22, "-pv-secondary"));
+        csvImportIconBox.getChildren().setAll(IconFactory.createThemed("upload_file", 22, "-pv-primary"));
 
         exportBtn.setGraphic(IconFactory.createThemed("enhanced_encryption", 18, "-pv-on-primary-container"));
         exportBtn.setGraphicTextGap(8);
@@ -57,6 +63,10 @@ public class BackupRestoreController {
         importBtn.setGraphic(IconFactory.createThemed("folder_open", 18, "-pv-text"));
         importBtn.setGraphicTextGap(8);
         importBtn.setOnAction(e -> selectBackupFile());
+
+        importCsvBtn.setGraphic(IconFactory.createThemed("folder_open", 18, "-pv-text"));
+        importCsvBtn.setGraphicTextGap(8);
+        importCsvBtn.setOnAction(e -> selectCsvFile());
 
         refreshStatusCard();
     }
@@ -274,6 +284,81 @@ public class BackupRestoreController {
         footer.getChildren().addAll(cancel, restoreBtn);
 
         modal.getChildren().addAll(header, summary, new VBox(10, mergeRadio, replaceRadio), footer);
+        navigation.showModal(modal);
+    }
+
+    private void selectCsvFile() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Import Passwords from CSV (Chrome, Edge, Firefox, Bitwarden)");
+        chooser.getExtensionFilters().add(
+                new FileChooser.ExtensionFilter("CSV Password Export (*.csv)", "*.csv"));
+        File chosen = chooser.showOpenDialog(navigation.getPrimaryStage());
+        if (chosen == null) {
+            return;
+        }
+        try {
+            CsvImportPreview preview = context.getCsvImportService().parseCsv(chosen.toPath());
+            openCsvConfirmModal(chosen.getName(), preview);
+        } catch (Exception ex) {
+            navigation.showToast(ex.getMessage(), true);
+        }
+    }
+
+    private void openCsvConfirmModal(String fileName, CsvImportPreview preview) {
+        VBox modal = new VBox(16);
+        modal.getStyleClass().add("modal-card");
+        modal.setMaxWidth(490);
+
+        HBox header = new HBox(10);
+        header.setAlignment(Pos.CENTER_LEFT);
+        Label title = new Label("Confirm CSV Import");
+        title.getStyleClass().add("title-lg");
+        header.getChildren().addAll(IconFactory.createThemed("upload_file", 22, "-pv-primary"), title);
+
+        VBox summary = new VBox(4);
+        summary.getStyleClass().add("surface-low-box");
+        summary.setPadding(new Insets(12));
+        Label s1 = new Label(preview.detectedFormat() + " · " + fileName);
+        s1.getStyleClass().add("title-md");
+        String skippedNote = preview.skippedEmptyRows() > 0
+                ? " (" + preview.skippedEmptyRows() + " non-login/empty rows skipped)"
+                : "";
+        Label s2 = new Label(preview.entries().size() + " credentials ready to encrypt and import" + skippedNote + ".");
+        s2.getStyleClass().add("body-sm");
+        s2.setWrapText(true);
+        summary.getChildren().addAll(s1, s2);
+
+        CheckBox skipDuplicatesCheck = new CheckBox("Skip credentials already present in vault");
+        skipDuplicatesCheck.setSelected(true);
+        skipDuplicatesCheck.getStyleClass().add("pv-check");
+
+        HBox warnBox = new HBox(8);
+        warnBox.getStyleClass().add("warning-banner");
+        warnBox.setAlignment(Pos.CENTER_LEFT);
+        Label warnLbl = new Label("Security reminder: delete the plaintext CSV file from your drive after importing.");
+        warnLbl.getStyleClass().add("body-sm");
+        warnLbl.setWrapText(true);
+        warnBox.getChildren().addAll(IconFactory.createThemed("warning", 16, "-pv-warning"), warnLbl);
+
+        HBox footer = new HBox(10);
+        footer.setAlignment(Pos.CENTER_RIGHT);
+        Button cancel = new Button("Cancel");
+        cancel.getStyleClass().add("btn-secondary");
+        cancel.setOnAction(e -> navigation.closeModal());
+        Button confirmBtn = new Button("Import " + preview.entries().size() + " Credentials");
+        confirmBtn.getStyleClass().add("btn-primary");
+        confirmBtn.setOnAction(e -> {
+            ImportResult result = context.getCsvImportService().importPreview(preview, skipDuplicatesCheck.isSelected());
+            navigation.closeModal();
+            navigation.refreshSidebarStats();
+            refreshStatusCard();
+            String msg = "Imported " + result.importedCount() + " credential(s)"
+                    + (result.skippedDuplicates() > 0 ? " (" + result.skippedDuplicates() + " duplicate(s) skipped)" : "");
+            navigation.showToast(msg, false);
+        });
+        footer.getChildren().addAll(cancel, confirmBtn);
+
+        modal.getChildren().addAll(header, summary, skipDuplicatesCheck, warnBox, footer);
         navigation.showModal(modal);
     }
 }

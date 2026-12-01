@@ -62,12 +62,22 @@
                     <ComboBox fx:id="clipboardCombo" prefWidth="190" styleClass="pv-combo"/>
                 </HBox>
 
-                <HBox fx:id="lockMinimizeRow" alignment="CENTER_LEFT" spacing="16" style="-fx-padding: 6 0 0 0; -fx-cursor: hand;">
+                <HBox fx:id="lockMinimizeRow" alignment="CENTER_LEFT" spacing="16" style="-fx-padding: 6 0 12 0; -fx-border-color: transparent transparent -pv-outline-variant transparent; -fx-border-width: 0 0 1 0; -fx-cursor: hand;">
                     <VBox spacing="2" HBox.hgrow="ALWAYS">
                         <Label text="Lock on minimize" styleClass="title-md"/>
                         <Label text="Require master password when window is minimized" styleClass="body-sm"/>
                     </VBox>
                     <CheckBox fx:id="lockOnMinimizeCheck" styleClass="pv-check"/>
+                </HBox>
+
+                <HBox fx:id="quickUnlockRow" alignment="CENTER_LEFT" spacing="16" style="-fx-padding: 6 0 0 0; -fx-cursor: hand;">
+                    <VBox spacing="2" HBox.hgrow="ALWAYS">
+                        <Label text="Windows Hello / Quick Unlock" styleClass="title-md"/>
+                        <Label fx:id="quickUnlockDescLabel"
+                               text="Wrap the vault key with Windows DPAPI + Hello for biometric or PIN unlock (Master Password remains your recovery key)"
+                               styleClass="body-sm" wrapText="true"/>
+                    </VBox>
+                    <CheckBox fx:id="quickUnlockCheck" styleClass="pv-check"/>
                 </HBox>
             </VBox>
 
@@ -98,7 +108,7 @@
                 <VBox styleClass="surface-low-box" spacing="8" style="-fx-padding: 16;">
                     <HBox spacing="8">
                         <Label text="Application:" styleClass="label-md, text-muted" prefWidth="160"/>
-                        <Label fx:id="appVersionLabel" text="Quorix – Desktop Password Manager v2.4.0" styleClass="body-md"/>
+                        <Label text="Quorix – Desktop Password Manager v2.5.0" fx:id="appVersionLabel" styleClass="body-md"/>
                     </HBox>
                     <HBox spacing="8">
                         <Label text="Encryption:" styleClass="label-md, text-muted" prefWidth="160"/>
@@ -114,6 +124,17 @@
                                styleClass="body-sm" wrapText="true" HBox.hgrow="ALWAYS"/>
                     </HBox>
                 </VBox>
+
+                <HBox fx:id="checkUpdatesRow" alignment="CENTER_LEFT" spacing="16" style="-fx-padding: 8 0 0 0; -fx-cursor: hand;">
+                    <VBox spacing="2" HBox.hgrow="ALWAYS">
+                        <Label text="Automatic update notifications" styleClass="title-md"/>
+                        <Label fx:id="updateStatusLabel"
+                               text="Checks GitHub Releases for newer Quorix versions (zero telemetry sent)"
+                               styleClass="body-sm" wrapText="true"/>
+                    </VBox>
+                    <CheckBox fx:id="checkUpdatesCheck" styleClass="pv-check"/>
+                    <Button fx:id="checkUpdatesBtn" text="Check for Updates" minWidth="-Infinity" styleClass="btn-secondary"/>
+                </HBox>
             </VBox>
         </VBox>
     </VBox>

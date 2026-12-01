@@ -92,7 +92,7 @@
                     <Region fx:id="healthBarFill" styleClass="health-bar-fill" maxWidth="0"/>
                 </StackPane>
             </VBox>
-            <Button fx:id="runAuditBtn" text="Run Security Audit" styleClass="btn-primary"/>
+            <Button fx:id="runAuditBtn" text="Run Security Audit" minWidth="-Infinity" styleClass="btn-primary"/>
         </HBox>
 
         <!-- Recently Accessed & Recently Added -->

@@ -61,6 +61,18 @@
                     <Button fx:id="importBtn" text="Select .quorixvault File" maxWidth="Infinity" styleClass="btn-secondary"/>
                 </VBox>
             </GridPane>
+
+            <!-- Browser / Password Manager CSV Import Card -->
+            <HBox styleClass="card-lg" spacing="20" alignment="CENTER_LEFT">
+                <StackPane fx:id="csvImportIconBox"
+                           style="-fx-background-color: -pv-primary-tint; -fx-background-radius: 12; -fx-min-width: 44; -fx-min-height: 44; -fx-max-width: 44; -fx-max-height: 44;"/>
+                <VBox spacing="4" HBox.hgrow="ALWAYS">
+                    <Label text="Import from Browser or Password Manager (CSV)" styleClass="title-lg"/>
+                    <Label text="Migrate existing logins from Chrome, Edge, Firefox, or Bitwarden CSV exports. All imported credentials and TOTP secrets are immediately encrypted with AES-256-GCM."
+                           styleClass="body-md, text-muted" wrapText="true"/>
+                </VBox>
+                <Button fx:id="importCsvBtn" text="Import CSV File" minWidth="-Infinity" styleClass="btn-secondary"/>
+            </HBox>
         </VBox>
     </VBox>
 </ScrollPane>

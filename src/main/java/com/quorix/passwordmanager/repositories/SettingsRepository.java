@@ -47,7 +47,11 @@ public class SettingsRepository {
         }
         String lastBackupFile = map.get("last_backup_filename");
 
-        return new AppSettings(theme, autoLock, clipboard, lockOnMin, lastBackupAt, lastBackupFile);
+        AppSettings settings = new AppSettings(theme, autoLock, clipboard, lockOnMin, lastBackupAt, lastBackupFile);
+        settings.setQuickUnlockEnabled(Boolean.parseBoolean(map.getOrDefault("quick_unlock_enabled", "false")));
+        settings.setDpapiWrappedDek(map.getOrDefault("dpapi_wrapped_dek", ""));
+        settings.setCheckForUpdates(Boolean.parseBoolean(map.getOrDefault("check_for_updates", "true")));
+        return settings;
     }
 
     public void save(AppSettings settings) {
@@ -58,6 +62,9 @@ public class SettingsRepository {
                 upsert(conn, "auto_lock_minutes", Integer.toString(settings.getAutoLockMinutes()));
                 upsert(conn, "clipboard_clear_seconds", Integer.toString(settings.getClipboardClearSeconds()));
                 upsert(conn, "lock_on_minimize", Boolean.toString(settings.isLockOnMinimize()));
+                upsert(conn, "quick_unlock_enabled", Boolean.toString(settings.isQuickUnlockEnabled()));
+                upsert(conn, "dpapi_wrapped_dek", settings.getDpapiWrappedDek() != null ? settings.getDpapiWrappedDek() : "");
+                upsert(conn, "check_for_updates", Boolean.toString(settings.isCheckForUpdates()));
                 if (settings.getLastBackupAt() != null) {
                     upsert(conn, "last_backup_at", settings.getLastBackupAt().toString());
                 }

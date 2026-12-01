@@ -5,9 +5,12 @@ import com.quorix.passwordmanager.models.Credential;
 import com.quorix.passwordmanager.navigation.AppRoute;
 import com.quorix.passwordmanager.navigation.NavigationManager;
 import com.quorix.passwordmanager.security.PasswordStrengthAnalyzer;
+import com.quorix.passwordmanager.security.TotpService;
 import com.quorix.passwordmanager.utilities.DateFormatter;
 import com.quorix.passwordmanager.utilities.IconFactory;
 import com.quorix.passwordmanager.utilities.UiComponents;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
@@ -16,6 +19,14 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Arc;
+import javafx.scene.shape.ArcType;
+import javafx.scene.shape.Circle;
+import javafx.scene.shape.StrokeLineCap;
+import javafx.util.Duration;
+
+import java.time.Instant;
 
 /**
  * Credential inspection view matching password_details/code.html.
@@ -40,6 +51,10 @@ public class PasswordDetailsController {
     @FXML private Label passwordDisplayLabel;
     @FXML private Button revealBtn;
     @FXML private Button copyPasswordBtn;
+    @FXML private HBox totpRow;
+    @FXML private Label totpCodeLabel;
+    @FXML private StackPane totpRingHost;
+    @FXML private Button copyTotpBtn;
     @FXML private Label notesLabel;
     @FXML private Label updatedAtLabel;
     @FXML private Label createdAtLabel;
@@ -48,6 +63,9 @@ public class PasswordDetailsController {
     private AppContext context;
     private Credential credential;
     private boolean revealed = false;
+    private Timeline totpTimeline;
+    private Arc totpProgressArc;
+    private Label totpSecondsLabel;
 
     public void init(NavigationManager navigation, AppContext context, long credentialId) {
         this.navigation = navigation;
@@ -144,12 +162,74 @@ public class PasswordDetailsController {
 
         usernameLabel.setText(credential.getUsername().isBlank() ? "—" : credential.getUsername());
         passwordDisplayLabel.setText(MASKED_PLACEHOLDER);
+        setupTotpSection();
         notesLabel.setText(credential.getNotes() == null || credential.getNotes().isBlank()
                 ? "No notes stored for this credential."
                 : credential.getNotes());
 
         updatedAtLabel.setText("Last updated: " + DateFormatter.formatDate(credential.getUpdatedAt()));
         createdAtLabel.setText("Created: " + DateFormatter.formatDate(credential.getCreatedAt()));
+    }
+
+    private void setupTotpSection() {
+        if (totpTimeline != null) {
+            totpTimeline.stop();
+            totpTimeline = null;
+        }
+        if (!credential.hasTotp() || !TotpService.isValid(credential.getTotpSecret())) {
+            totpRow.setVisible(false);
+            totpRow.setManaged(false);
+            return;
+        }
+
+        totpRow.setVisible(true);
+        totpRow.setManaged(true);
+
+        Circle trackCircle = new Circle(17);
+        trackCircle.setFill(Color.TRANSPARENT);
+        trackCircle.setStyle("-fx-stroke: -pv-surface-highest; -fx-stroke-width: 3.5;");
+
+        totpProgressArc = new Arc(0, 0, 17, 17, 90, 360);
+        totpProgressArc.setType(ArcType.OPEN);
+        totpProgressArc.setFill(Color.TRANSPARENT);
+        totpProgressArc.setStrokeLineCap(StrokeLineCap.ROUND);
+        totpProgressArc.setStyle("-fx-stroke: -pv-primary; -fx-stroke-width: 3.5;");
+
+        totpSecondsLabel = new Label("30s");
+        totpSecondsLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: -pv-text-muted;");
+        totpRingHost.getChildren().setAll(trackCircle, totpProgressArc, totpSecondsLabel);
+
+        copyTotpBtn.setGraphic(IconFactory.createThemed("content_copy", 16, "-pv-text"));
+        copyTotpBtn.setGraphicTextGap(8);
+        copyTotpBtn.setOnAction(e -> {
+            TotpService.TotpSnapshot snap = TotpService.generate(credential.getTotpSecret(), Instant.now());
+            int clearSec = context.getSettingsService().getSettings().getClipboardClearSeconds();
+            context.getClipboardService().copyText(snap.code(), true, clearSec);
+            String suffix = clearSec > 0 ? " — clears in " + clearSec + "s" : "";
+            navigation.showToast("2FA code copied" + suffix, false);
+        });
+
+        refreshTotpCode();
+        totpTimeline = new Timeline(new KeyFrame(Duration.seconds(1), e -> {
+            if (totpRow.getScene() == null) {
+                if (totpTimeline != null) {
+                    totpTimeline.stop();
+                }
+                return;
+            }
+            refreshTotpCode();
+        }));
+        totpTimeline.setCycleCount(Timeline.INDEFINITE);
+        totpTimeline.play();
+    }
+
+    private void refreshTotpCode() {
+        TotpService.TotpSnapshot snap = TotpService.generate(credential.getTotpSecret(), Instant.now());
+        totpCodeLabel.setText(snap.formattedCode());
+        totpSecondsLabel.setText(snap.remainingSeconds() + "s");
+        totpProgressArc.setLength(360.0 * snap.progressFraction());
+        String strokeColor = snap.remainingSeconds() <= 5 ? "-pv-warning" : "-pv-primary";
+        totpProgressArc.setStyle("-fx-stroke: " + strokeColor + "; -fx-stroke-width: 3.5;");
     }
 
     private void updateFavoriteIcon() {

@@ -13,6 +13,9 @@ public class AppSettings {
     private boolean lockOnMinimize = true;
     private Instant lastBackupAt;
     private String lastBackupFilename;
+    private boolean quickUnlockEnabled = false;
+    private String dpapiWrappedDek = "";
+    private boolean checkForUpdates = true;
 
     public AppSettings() {
     }
@@ -73,5 +76,29 @@ public class AppSettings {
 
     public void setLastBackupFilename(String lastBackupFilename) {
         this.lastBackupFilename = lastBackupFilename;
+    }
+
+    public boolean isQuickUnlockEnabled() {
+        return quickUnlockEnabled;
+    }
+
+    public void setQuickUnlockEnabled(boolean quickUnlockEnabled) {
+        this.quickUnlockEnabled = quickUnlockEnabled;
+    }
+
+    public String getDpapiWrappedDek() {
+        return dpapiWrappedDek;
+    }
+
+    public void setDpapiWrappedDek(String dpapiWrappedDek) {
+        this.dpapiWrappedDek = dpapiWrappedDek != null ? dpapiWrappedDek : "";
+    }
+
+    public boolean isCheckForUpdates() {
+        return checkForUpdates;
+    }
+
+    public void setCheckForUpdates(boolean checkForUpdates) {
+        this.checkForUpdates = checkForUpdates;
     }
 }

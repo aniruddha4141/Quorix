@@ -1,0 +1,312 @@
+package com.quorix.passwordmanager.services;
+
+import com.quorix.passwordmanager.models.Category;
+import com.quorix.passwordmanager.models.Credential;
+import com.quorix.passwordmanager.security.TotpService;
+
+import java.io.IOException;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Parses and imports plaintext CSV password exports from Chrome, Edge, Firefox, and Bitwarden
+ * into the encrypted Quorix vault.
+ */
+public class CsvImportService {
+
+    public record ImportedEntry(
+            String websiteName,
+            String websiteUrl,
+            String username,
+            String password,
+            String notes,
+            String categoryName,
+            boolean favorite,
+            String totpSecret
+    ) {
+    }
+
+    public record CsvImportPreview(String detectedFormat, List<ImportedEntry> entries, int skippedEmptyRows) {
+    }
+
+    public record ImportResult(int importedCount, int skippedDuplicates) {
+    }
+
+    private final VaultService vaultService;
+
+    public CsvImportService(VaultService vaultService) {
+        this.vaultService = vaultService;
+    }
+
+    public CsvImportPreview parseCsv(Path csvFile) {
+        if (csvFile == null || !Files.exists(csvFile)) {
+            throw new IllegalArgumentException("Selected CSV file does not exist.");
+        }
+        String content;
+        try {
+            content = Files.readString(csvFile, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to read CSV file: " + e.getMessage(), e);
+        }
+        if (content.startsWith("\uFEFF")) {
+            content = content.substring(1);
+        }
+
+        List<List<String>> rows = parseCsvRows(content);
+        if (rows.isEmpty()) {
+            throw new IllegalArgumentException("CSV file is empty.");
+        }
+
+        List<String> headers = rows.get(0);
+        Map<String, Integer> col = new HashMap<>();
+        for (int i = 0; i < headers.size(); i++) {
+            col.put(headers.get(i).trim().toLowerCase(Locale.ROOT), i);
+        }
+
+        String format = detectFormat(col);
+        List<ImportedEntry> entries = new ArrayList<>();
+        int skipped = 0;
+
+        for (int r = 1; r < rows.size(); r++) {
+            List<String> row = rows.get(r);
+            if (row.stream().allMatch(String::isBlank)) {
+                continue;
+            }
+
+            ImportedEntry entry = switch (format) {
+                case "Bitwarden CSV" -> parseBitwardenRow(row, col);
+                case "Firefox CSV" -> parseFirefoxRow(row, col);
+                default -> parseBrowserRow(row, col);
+            };
+
+            if (entry == null) {
+                skipped++;
+            } else {
+                entries.add(entry);
+            }
+        }
+
+        if (entries.isEmpty()) {
+            throw new IllegalArgumentException("No valid login credentials found in the selected CSV file.");
+        }
+
+        return new CsvImportPreview(format, entries, skipped);
+    }
+
+    public ImportResult importPreview(CsvImportPreview preview, boolean skipDuplicates) {
+        List<Category> categories = vaultService.listCategories();
+        Map<String, Long> categoryByName = new HashMap<>();
+        for (Category c : categories) {
+            categoryByName.put(c.getName().trim().toLowerCase(Locale.ROOT), c.getId());
+        }
+        long fallbackCatId = categoryByName.getOrDefault("other", categories.get(0).getId());
+
+        List<Credential> existing = skipDuplicates ? vaultService.listAllCredentials() : List.of();
+        int imported = 0;
+        int duplicates = 0;
+
+        for (ImportedEntry entry : preview.entries()) {
+            if (skipDuplicates && isDuplicate(existing, entry)) {
+                duplicates++;
+                continue;
+            }
+
+            long catId = fallbackCatId;
+            if (entry.categoryName() != null && !entry.categoryName().isBlank()) {
+                String key = entry.categoryName().trim().toLowerCase(Locale.ROOT);
+                Long mapped = categoryByName.get(key);
+                if (mapped == null) {
+                    Category createdCat = vaultService.createCategory(
+                            entry.categoryName().trim(),
+                            "Imported from CSV",
+                            "folder"
+                    );
+                    mapped = createdCat.getId();
+                    categoryByName.put(key, mapped);
+                }
+                catId = mapped;
+            }
+
+            String safeTotp = "";
+            if (entry.totpSecret() != null && !entry.totpSecret().isBlank() && TotpService.isValid(entry.totpSecret())) {
+                safeTotp = entry.totpSecret();
+            }
+
+            vaultService.addCredential(
+                    entry.websiteName(),
+                    entry.websiteUrl(),
+                    entry.username(),
+                    entry.password(),
+                    catId,
+                    entry.favorite(),
+                    entry.notes(),
+                    safeTotp
+            );
+            imported++;
+        }
+
+        return new ImportResult(imported, duplicates);
+    }
+
+    private static String detectFormat(Map<String, Integer> col) {
+        if (col.containsKey("login_username") || col.containsKey("login_password")) {
+            return "Bitwarden CSV";
+        }
+        if (col.containsKey("httprealm") || col.containsKey("formactionorigin")) {
+            return "Firefox CSV";
+        }
+        if ((col.containsKey("url") || col.containsKey("origin"))
+                && col.containsKey("username")
+                && col.containsKey("password")) {
+            return "Chrome / Edge CSV";
+        }
+        throw new IllegalArgumentException(
+                "Unrecognized CSV columns. Supported exports: Chrome, Edge, Firefox, and Bitwarden.");
+    }
+
+    private static ImportedEntry parseBitwardenRow(List<String> row, Map<String, Integer> col) {
+        String type = get(row, col, "type");
+        if (!type.isEmpty() && !"login".equalsIgnoreCase(type)) {
+            return null;
+        }
+        String url = get(row, col, "login_uri");
+        String name = get(row, col, "name");
+        String username = get(row, col, "login_username");
+        String password = get(row, col, "login_password");
+        if (password.isEmpty()) {
+            return null;
+        }
+        if (name.isEmpty()) {
+            name = deriveSiteName(url);
+        }
+        String notes = get(row, col, "notes");
+        String folder = get(row, col, "folder");
+        boolean fav = "1".equals(get(row, col, "favorite")) || "true".equalsIgnoreCase(get(row, col, "favorite"));
+        String totp = get(row, col, "login_totp");
+        return new ImportedEntry(name, url, username, password, notes, folder, fav, totp);
+    }
+
+    private static ImportedEntry parseFirefoxRow(List<String> row, Map<String, Integer> col) {
+        String url = get(row, col, "url");
+        String username = get(row, col, "username");
+        String password = get(row, col, "password");
+        if (password.isEmpty()) {
+            return null;
+        }
+        String name = deriveSiteName(url);
+        return new ImportedEntry(name, url, username, password, "", "Other", false, "");
+    }
+
+    private static ImportedEntry parseBrowserRow(List<String> row, Map<String, Integer> col) {
+        String url = col.containsKey("url") ? get(row, col, "url") : get(row, col, "origin");
+        String name = col.containsKey("name") ? get(row, col, "name") : get(row, col, "title");
+        String username = get(row, col, "username");
+        String password = get(row, col, "password");
+        String notes = col.containsKey("note") ? get(row, col, "note") : get(row, col, "notes");
+        if (password.isEmpty()) {
+            return null;
+        }
+        if (name.isEmpty()) {
+            name = deriveSiteName(url);
+        }
+        return new ImportedEntry(name, url, username, password, notes, "Other", false, "");
+    }
+
+    private static String get(List<String> row, Map<String, Integer> col, String key) {
+        Integer idx = col.get(key);
+        if (idx == null || idx < 0 || idx >= row.size()) {
+            return "";
+        }
+        return row.get(idx).trim();
+    }
+
+    private static String deriveSiteName(String url) {
+        if (url == null || url.isBlank()) {
+            return "Imported Account";
+        }
+        try {
+            String candidate = url.contains("://") ? url : "https://" + url;
+            String host = URI.create(candidate).getHost();
+            if (host != null && !host.isBlank()) {
+                return host.startsWith("www.") ? host.substring(4) : host;
+            }
+        } catch (IllegalArgumentException ignored) {
+        }
+        return url.trim();
+    }
+
+    private static boolean isDuplicate(List<Credential> existing, ImportedEntry entry) {
+        for (Credential c : existing) {
+            if (safeEq(c.getWebsiteName(), entry.websiteName())
+                    && safeEq(c.getUsername(), entry.username())
+                    && safeEq(c.getPassword(), entry.password())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean safeEq(String a, String b) {
+        String left = a == null ? "" : a.trim();
+        String right = b == null ? "" : b.trim();
+        return left.equals(right);
+    }
+
+    static List<List<String>> parseCsvRows(String text) {
+        List<List<String>> rows = new ArrayList<>();
+        List<String> currentRow = new ArrayList<>();
+        StringBuilder field = new StringBuilder();
+        boolean inQuotes = false;
+
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if (inQuotes) {
+                if (ch == '"') {
+                    if (i + 1 < text.length() && text.charAt(i + 1) == '"') {
+                        field.append('"');
+                        i++;
+                    } else {
+                        inQuotes = false;
+                    }
+                } else {
+                    field.append(ch);
+                }
+            } else {
+                if (ch == '"') {
+                    inQuotes = true;
+                } else if (ch == ',') {
+                    currentRow.add(field.toString());
+                    field.setLength(0);
+                } else if (ch == '\r') {
+                    if (i + 1 < text.length() && text.charAt(i + 1) == '\n') {
+                        i++;
+                    }
+                    currentRow.add(field.toString());
+                    field.setLength(0);
+                    rows.add(currentRow);
+                    currentRow = new ArrayList<>();
+                } else if (ch == '\n') {
+                    currentRow.add(field.toString());
+                    field.setLength(0);
+                    rows.add(currentRow);
+                    currentRow = new ArrayList<>();
+                } else {
+                    field.append(ch);
+                }
+            }
+        }
+
+        if (field.length() > 0 || !currentRow.isEmpty()) {
+            currentRow.add(field.toString());
+            rows.add(currentRow);
+        }
+        return rows;
+    }
+}

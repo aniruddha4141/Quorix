@@ -17,7 +17,7 @@ import java.util.List;
  */
 public class DatabaseManager {
 
-    public static final int CURRENT_SCHEMA_VERSION = 1;
+    public static final int CURRENT_SCHEMA_VERSION = 2;
 
     private final Path databasePath;
     private final String jdbcUrl;
@@ -51,6 +51,7 @@ public class DatabaseManager {
             conn.setAutoCommit(false);
             try {
                 createSchema(conn);
+                migrateSchema(conn);
                 recordSchemaVersion(conn);
                 seedDefaultCategories(conn);
                 seedDefaultSettings(conn);
@@ -106,6 +107,7 @@ public class DatabaseManager {
                         encrypted_username TEXT NOT NULL,
                         encrypted_password TEXT NOT NULL,
                         encrypted_notes TEXT NOT NULL,
+                        encrypted_totp_secret TEXT NOT NULL DEFAULT '',
                         category_id INTEGER NOT NULL,
                         is_favorite INTEGER NOT NULL DEFAULT 0,
                         created_at TEXT NOT NULL,
@@ -121,6 +123,24 @@ public class DatabaseManager {
                         setting_value TEXT NOT NULL
                     )
                     """);
+        }
+    }
+
+    private void migrateSchema(Connection conn) throws SQLException {
+        boolean hasTotpColumn = false;
+        try (Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery("PRAGMA table_info(credentials)")) {
+            while (rs.next()) {
+                if ("encrypted_totp_secret".equalsIgnoreCase(rs.getString("name"))) {
+                    hasTotpColumn = true;
+                    break;
+                }
+            }
+        }
+        if (!hasTotpColumn) {
+            try (Statement stmt = conn.createStatement()) {
+                stmt.execute("ALTER TABLE credentials ADD COLUMN encrypted_totp_secret TEXT NOT NULL DEFAULT ''");
+            }
         }
     }
 
@@ -182,7 +202,9 @@ public class DatabaseManager {
                 new String[]{"theme", "QUORIX_DARK"},
                 new String[]{"auto_lock_minutes", "15"},
                 new String[]{"clipboard_clear_seconds", "30"},
-                new String[]{"lock_on_minimize", "true"}
+                new String[]{"lock_on_minimize", "true"},
+                new String[]{"quick_unlock_enabled", "false"},
+                new String[]{"check_for_updates", "true"}
         );
         String sql = "INSERT OR IGNORE INTO app_settings (setting_key, setting_value) VALUES (?, ?)";
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {

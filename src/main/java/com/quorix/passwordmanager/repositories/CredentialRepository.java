@@ -25,6 +25,7 @@ public class CredentialRepository {
     private static final String AAD_USERNAME = "cred:username";
     private static final String AAD_PASSWORD = "cred:password";
     private static final String AAD_NOTES = "cred:notes";
+    private static final String AAD_TOTP = "cred:totp_secret";
 
     private final DatabaseManager db;
     private final CryptoService crypto;
@@ -53,9 +54,9 @@ public class CredentialRepository {
         String sql = """
                 INSERT INTO credentials (
                     encrypted_website_name, encrypted_website_url, encrypted_username,
-                    encrypted_password, encrypted_notes, category_id, is_favorite,
-                    created_at, updated_at, last_accessed_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    encrypted_password, encrypted_notes, encrypted_totp_secret,
+                    category_id, is_favorite, created_at, updated_at, last_accessed_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
         try (Connection conn = db.openConnection();
              PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -64,11 +65,12 @@ public class CredentialRepository {
             stmt.setString(3, crypto.encrypt(credential.getUsername(), dek, AAD_USERNAME));
             stmt.setString(4, crypto.encrypt(credential.getPassword(), dek, AAD_PASSWORD));
             stmt.setString(5, crypto.encrypt(credential.getNotes(), dek, AAD_NOTES));
-            stmt.setLong(6, credential.getCategoryId());
-            stmt.setInt(7, credential.isFavorite() ? 1 : 0);
-            stmt.setString(8, created.toString());
-            stmt.setString(9, updated.toString());
-            stmt.setString(10, credential.getLastAccessedAt() != null ? credential.getLastAccessedAt().toString() : null);
+            stmt.setString(6, crypto.encrypt(credential.getTotpSecret() != null ? credential.getTotpSecret() : "", dek, AAD_TOTP));
+            stmt.setLong(7, credential.getCategoryId());
+            stmt.setInt(8, credential.isFavorite() ? 1 : 0);
+            stmt.setString(9, created.toString());
+            stmt.setString(10, updated.toString());
+            stmt.setString(11, credential.getLastAccessedAt() != null ? credential.getLastAccessedAt().toString() : null);
             stmt.executeUpdate();
             try (ResultSet keys = stmt.getGeneratedKeys()) {
                 if (keys.next()) {
@@ -89,8 +91,8 @@ public class CredentialRepository {
         String sql = """
                 UPDATE credentials
                 SET encrypted_website_name = ?, encrypted_website_url = ?, encrypted_username = ?,
-                    encrypted_password = ?, encrypted_notes = ?, category_id = ?, is_favorite = ?,
-                    updated_at = ?
+                    encrypted_password = ?, encrypted_notes = ?, encrypted_totp_secret = ?,
+                    category_id = ?, is_favorite = ?, updated_at = ?
                 WHERE id = ?
                 """;
         try (Connection conn = db.openConnection();
@@ -100,10 +102,11 @@ public class CredentialRepository {
             stmt.setString(3, crypto.encrypt(credential.getUsername(), dek, AAD_USERNAME));
             stmt.setString(4, crypto.encrypt(credential.getPassword(), dek, AAD_PASSWORD));
             stmt.setString(5, crypto.encrypt(credential.getNotes(), dek, AAD_NOTES));
-            stmt.setLong(6, credential.getCategoryId());
-            stmt.setInt(7, credential.isFavorite() ? 1 : 0);
-            stmt.setString(8, updated.toString());
-            stmt.setLong(9, credential.getId());
+            stmt.setString(6, crypto.encrypt(credential.getTotpSecret() != null ? credential.getTotpSecret() : "", dek, AAD_TOTP));
+            stmt.setLong(7, credential.getCategoryId());
+            stmt.setInt(8, credential.isFavorite() ? 1 : 0);
+            stmt.setString(9, updated.toString());
+            stmt.setLong(10, credential.getId());
             stmt.executeUpdate();
             credential.setUpdatedAt(updated);
         } catch (SQLException e) {
@@ -196,7 +199,11 @@ public class CredentialRepository {
 
     private Credential decryptRow(ResultSet rs, SecretKey dek) throws SQLException {
         String lastAccessRaw = rs.getString("last_accessed_at");
-        return new Credential(
+        String encryptedTotp = rs.getString("encrypted_totp_secret");
+        String totpSecret = (encryptedTotp == null || encryptedTotp.isBlank())
+                ? ""
+                : crypto.decrypt(encryptedTotp, dek, AAD_TOTP);
+        Credential cred = new Credential(
                 rs.getLong("id"),
                 crypto.decrypt(rs.getString("encrypted_website_name"), dek, AAD_WEBSITE),
                 crypto.decrypt(rs.getString("encrypted_website_url"), dek, AAD_URL),
@@ -210,5 +217,7 @@ public class CredentialRepository {
                 Instant.parse(rs.getString("updated_at")),
                 lastAccessRaw != null && !lastAccessRaw.isBlank() ? Instant.parse(lastAccessRaw) : null
         );
+        cred.setTotpSecret(totpSecret);
+        return cred;
     }
 }
