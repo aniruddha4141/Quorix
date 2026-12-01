@@ -26,7 +26,7 @@
                     <StackPane fx:id="brandIconBox" styleClass="brand-icon-box" style="-fx-min-width: 44; -fx-min-height: 44; -fx-max-width: 44; -fx-max-height: 44;"/>
                     <VBox spacing="2">
                         <Label text="Quorix" styleClass="title-lg"/>
-                        <Label text="Desktop Vault v2.5.1" styleClass="body-sm"/>
+                        <Label text="Desktop Vault v2.5.2" styleClass="body-sm"/>
                     </VBox>
                 </HBox>
 

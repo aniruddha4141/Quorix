@@ -108,7 +108,7 @@
                 <VBox styleClass="surface-low-box" spacing="8" style="-fx-padding: 16;">
                     <HBox spacing="8">
                         <Label text="Application:" styleClass="label-md, text-muted" prefWidth="160"/>
-                        <Label text="Quorix – Desktop Password Manager v2.5.1" fx:id="appVersionLabel" styleClass="body-md"/>
+                        <Label text="Quorix – Desktop Password Manager v2.5.2" fx:id="appVersionLabel" styleClass="body-md"/>
                     </HBox>
                     <HBox spacing="8">
                         <Label text="Encryption:" styleClass="label-md, text-muted" prefWidth="160"/>

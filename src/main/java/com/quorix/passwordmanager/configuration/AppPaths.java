@@ -10,7 +10,7 @@ import java.nio.file.Path;
 public final class AppPaths {
 
     public static final String APP_NAME = "Quorix";
-    public static final String APP_VERSION = "2.5.1";
+    public static final String APP_VERSION = "2.5.2";
     public static final String DB_FILENAME = "quorix.db";
     public static final String DB_PATH_PROPERTY = "quorix.db.path";
 

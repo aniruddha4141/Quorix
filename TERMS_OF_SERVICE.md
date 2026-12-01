@@ -1,7 +1,7 @@
 # Terms of Service — Quorix
 
 **Effective Date:** November 29, 2026  
-**Application:** Quorix – Desktop Password Manager (`v2.5.1`)
+**Application:** Quorix – Desktop Password Manager (`v2.5.2`)
 
 By installing, launching, or using **Quorix** ("the Software"), you agree to the following Terms of Service:
 

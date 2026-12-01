@@ -237,7 +237,7 @@ public class AppShellController {
         String lockDesc = lockMins > 0 ? "Auto-lock " + lockMins + "m" : "Auto-lock Off";
         autoLockFooterLabel.setText("AES-256-GCM · " + lockDesc);
         vaultSubtitleLabel.setText(settings.getTheme() == com.quorix.passwordmanager.configuration.AppTheme.QUORIX_DARK
-                ? "Vault v2.5.1"
+                ? "Vault v2.5.2"
                 : settings.getTheme().getDisplayName());
     }
 

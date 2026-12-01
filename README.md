@@ -148,12 +148,12 @@ mvn javafx:run
 ### Build & Run Shaded JAR
 ```bash
 mvn clean package
-java -jar target/quorix-2.5.1.jar
+java -jar target/quorix-2.5.2.jar
 ```
 On Windows, you can also run [`run-quorix.bat`](run-quorix.bat).  
 To override the SQLite database location (defaults to `%USERPROFILE%\.quorix\quorix.db`):
 ```bash
-java -Dquorix.db.path=./quorix.db -jar target/quorix-2.5.1.jar
+java -Dquorix.db.path=./quorix.db -jar target/quorix-2.5.2.jar
 ```
 
 ---

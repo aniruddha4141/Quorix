@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [2.5.2] - 2026-12-01
+
+### Security & Stability (71 Bug Fixes)
+- **Windows Hello & Cryptography**: Fail-closed `WindowsHelloService` verification when `UserConsentVerifier` is unavailable or throws, concurrent stdout/stderr draining with real process timeouts, `DestroyableAesKey` wrapping so `VaultSession.lock()` / `unlock()` / `updateKey()` explicitly zero AES key bytes in memory, `split(":", -1)` ciphertext validation, and temporary buffer zeroing in `TotpService` / `PasswordGeneratorService`.
+- **2FA, CSV, Backup & Update Services**: Varint bounds and wire-type validation in Google Authenticator migration decoding, CSV-vs-URI routing fix, literal `+` preservation in `otpauth://` paths, Aegis/2FAS validation, intra-import/backup deduplication, standalone `totp_entries` backup & restore (`BackupPayload.BackupTotpEntry`), KDF algorithm & iteration cap checks, `FaviconService` async HTTP & failed-lookup eviction, and SemVer pre-release/build comparison (`BigInteger`) in `UpdateCheckService`.
+- **Database & Vault Services**: Connection cleanup on PRAGMA failure + `PRAGMA busy_timeout = 5000`, `totp_entries` & vault-settings cleanup on `resetVault()`, default category rename protection, `SecurityAuditService` health score calculation over active credentials, `CategoryAutoClassifier` priority domain rules (`aws.amazon` before `amazon`) and uniform word boundaries, FX-thread marshaling in `ClipboardService`, and defensive copies + lock-free listener notifications in `SettingsService`.
+- **UI, Profiles & Installer**: Deferred `profiles.json` persistence in `WelcomeSetupController` (`prepareNewProfile`), `NavigationManager` listener detachment on profile switch, `AllPasswords` grid `ColumnConstraints`, `PasswordDetails` long-username/password wrapping and `Timeline` detach cleanup, `SecurityAudit` multi-issue checkbox sync, `Categories` button click bubbling fix, `.search-box-focused` / `.input-group-focused` focus-ring wiring across all views, and `SetupProgram.cs` `Uninstall.cmd` quoting & Zip Slip trailing-separator hardening.
+
+---
+
 ## [2.5.1] - 2026-12-01
 
 ### Added
